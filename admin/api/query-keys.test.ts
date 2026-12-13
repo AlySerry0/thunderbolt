@@ -38,6 +38,7 @@ describe('adminQueryKeys', () => {
       adminQueryKeys.orgSkills.list(),
       adminQueryKeys.orgAgents.list(),
       adminQueryKeys.orgGrants.forMember('u1'),
+      adminQueryKeys.orgGrants.openAccess,
       adminQueryKeys.orgGrants.forLocalGroup('g1'),
       adminQueryKeys.orgGrants.forConnection('c1'),
     ]
