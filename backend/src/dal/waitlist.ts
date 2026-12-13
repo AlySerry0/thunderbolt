@@ -21,6 +21,10 @@ export const createWaitlistEntry = async (
   entry: { id: string; email: string; status: 'pending' | 'approved' },
 ) => database.insert(waitlist).values(entry).onConflictDoNothing()
 
+/** Put a removed waitlist entry back to pending, for an address that asks to sign in again. */
+export const reopenWaitlistEntry = async (database: typeof DbType, id: string) =>
+  database.update(waitlist).set({ status: 'pending' }).where(eq(waitlist.id, id))
+
 /** Approve a waitlist entry by ID. */
 export const approveWaitlistEntry = async (database: typeof DbType, id: string) =>
   database.update(waitlist).set({ status: 'approved' }).where(eq(waitlist.id, id))
