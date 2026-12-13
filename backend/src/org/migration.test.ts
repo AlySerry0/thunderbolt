@@ -105,7 +105,7 @@ it('lists the org resources migration in the journal', async () => {
     entries: { tag: string }[]
   }
   expect(journal.entries.map((entry) => entry.tag)).toEqual(
-    expect.arrayContaining(['0049_org-resources', '0050_org-model-visibility']),
+    expect.arrayContaining(['0049_org-resources', '0050_org-model-visibility', '0051_org-secret-key-length']),
   )
 })
 
@@ -134,6 +134,7 @@ describe.each(upgradeTestDatabases)('org resources migration on $name', ({ skip,
       await seedOrgAndUser(db)
       await insertOneOfEach(db)
 
+      expect(await db.select({ keyLength: orgSecret.keyLength }).from(orgSecret)).toEqual([{ keyLength: null }])
       expect(await db.select().from(orgPolicy)).toHaveLength(1)
       expect(await db.select().from(orgModel)).toHaveLength(2)
       const [connection] = await db.select().from(orgProviderConnection)

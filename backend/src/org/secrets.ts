@@ -14,9 +14,9 @@ import type { ErrorHandler } from 'elysia'
 import { isStoredOrgUrl, validateOrgUrl } from './url'
 
 /*
- * Write-only org keys. A key is stored in plaintext (no encryption yet), shown only as "set" and, from
- * 12 characters, its last 4, and read only for the URL it was saved for. Nothing here logs, and no error carries the
- * value or the URL.
+ * Write-only org keys. A key is sealed at rest (the `encryptedText` column), shown only as "set" and, from
+ * 12 characters, its last 4, and read only for the URL it was saved for. Its length is stored beside it, since
+ * the SQL view cannot open the sealed value to count it. Nothing here logs, and no error carries the value or the URL.
  */
 
 /** A root database or a transaction, typed so `returning` can name the one column it reads. */
@@ -66,15 +66,24 @@ const parseOrgSecretValue = (raw: string) => {
 /** The last 4 characters of a key, counted by code points as Postgres `length()` counts them. */
 export const lastFour = (value: string) => [...value].slice(-4).join('')
 
+/** The number of characters (code points) in `value`, as Postgres `char_length` counts them. */
+const characterCount = (value: string) => [...value].length
+
 /**
  * Store a key read from the deployment's env, bound to `url` exactly as given, with no key or URL
  * rules: the deployment already uses both. Runs in the caller's transaction and returns the secret id.
  */
 export const importOrgSecret = async (tx: SecretWriter, { value, url }: { value: string; url: string }) => {
   const id = crypto.randomUUID()
-  await tx
-    .insert(orgSecret)
-    .values({ id, orgId: getCurrentOrganizationId(), value, last4: lastFour(value), boundUrl: url, createdBy: null })
+  await tx.insert(orgSecret).values({
+    id,
+    orgId: getCurrentOrganizationId(),
+    value,
+    keyLength: characterCount(value),
+    last4: lastFour(value),
+    boundUrl: url,
+    createdBy: null,
+  })
   return id
 }
 
@@ -91,6 +100,7 @@ export const putOrgSecret = async (
   const value = parseOrgSecretValue(input.value)
   const fields = {
     value,
+    keyLength: characterCount(value),
     last4: lastFour(value),
     boundUrl: input.skipsUrlRules ? input.url : validateOrgUrl(input.url),
   }
@@ -126,7 +136,7 @@ export const toOrgSecretView = (secret: { last4: string; length: number } | null
 /** The view columns of a joined key: its last 4 and its length in characters, never its value. */
 export const orgSecretViewColumns = {
   last4: orgSecret.last4,
-  keyLength: sql<number | null>`char_length(${orgSecret.value})`.mapWith(Number),
+  keyLength: sql<number | null>`coalesce(${orgSecret.keyLength}, char_length(${orgSecret.value}))`.mapWith(Number),
 }
 
 /** The view of a key selected through `orgSecretViewColumns`. */

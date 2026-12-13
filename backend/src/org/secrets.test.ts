@@ -4,19 +4,24 @@
 
 import { createAuth } from '@/auth/auth'
 import { orgSecret, user } from '@/db/schema'
+import { getCurrentOrganizationId } from '@/identity/current-organization'
 import { createAdminRoutes } from '@/identity/admin-macro'
 import { type ConsoleSpies, setupConsoleSpy } from '@/test-utils/console-spies'
 import { createTestDb } from '@/test-utils/db'
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test'
+import { isSealed } from '@/lib/secret-box'
+import { eq, sql } from 'drizzle-orm'
 import { t } from 'elysia'
 import {
   importOrgSecret,
   deleteOrgSecret,
   OrgSecretNotFoundError,
   OrgSecretUrlMismatchError,
+  orgSecretViewColumns,
   putOrgSecret,
   readOrgSecretForUrl,
   sanitizeOrgSecretRequestError,
+  toJoinedOrgSecretView,
   toOrgSecretView,
 } from './secrets'
 
@@ -73,6 +78,32 @@ describe('org secrets', () => {
 
     await deleteOrgSecret(db, id)
     expect(await db.select().from(orgSecret)).toEqual([])
+  })
+
+  it('stores the key sealed, with its length beside it, and never in the clear', async () => {
+    const id = await putOrgSecret(db, { secretId: null, value: key, url, actorId: 'admin-1' })
+    const [raw] = await db
+      .select({ value: sql<string>`${orgSecret.value}`, keyLength: orgSecret.keyLength })
+      .from(orgSecret)
+      .where(eq(orgSecret.id, id))
+    expect(isSealed(raw.value)).toBe(true)
+    expect(raw.value).not.toContain(key)
+    expect(raw.keyLength).toBe(key.length)
+  })
+
+  it('reads a plaintext row written by the previous release, and counts its length in SQL', async () => {
+    await db.execute(
+      sql`insert into org_secret (id, org_id, value, last4, bound_url) values ('old', ${getCurrentOrganizationId()}, ${key}, 'abcd', ${url})`,
+    )
+    expect(await readOrgSecretForUrl(db, 'old', url)).toBe(key)
+    const [view] = await db.select(orgSecretViewColumns).from(orgSecret)
+    expect(view).toEqual({ last4: 'abcd', keyLength: key.length })
+  })
+
+  it('still hides the last 4 of a short sealed key', async () => {
+    await putOrgSecret(db, { secretId: null, value: 'short-key1', url, actorId: 'admin-1' })
+    const [view] = await db.select(orgSecretViewColumns).from(orgSecret)
+    expect(toJoinedOrgSecretView(view)).toEqual({ set: true, last4: null })
   })
 
   it('refuses to replace a key whose row is gone', async () => {
