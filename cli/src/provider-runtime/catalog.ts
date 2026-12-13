@@ -7,10 +7,8 @@ import {
   defaultModelImageSupport,
   defaultModels,
   defaultModelsVersion,
-  type ImageSupport,
-  type SharedModel,
-  staticImageSupport,
 } from '../../../shared/defaults/models.ts'
+import { type ImageSupport, imageSupportValues, type SharedModel, staticImageSupport } from '../../../shared/models.ts'
 import { backendHeaders, isSecureCloudUrl } from '../auth/config.ts'
 import { abortable, settleBestEffort } from '../lib/abort.ts'
 import { isNonblankString, isRecord } from '../lib/json.ts'
@@ -34,7 +32,7 @@ export const bundledManagedCatalog = {
 
 /** Whether a payload value is an image-support map keyed by model id. */
 const isImageSupportMap = (value: unknown): value is Record<string, ImageSupport> =>
-  isRecord(value) && Object.values(value).every((support) => support === 'supported' || support === 'unsupported')
+  isRecord(value) && Object.values(value).every((support) => imageSupportValues.includes(support as ImageSupport))
 
 /**
  * Image support for a backend that predates the map: what the bundled lineup says
