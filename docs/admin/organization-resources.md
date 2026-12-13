@@ -24,7 +24,7 @@ granted to groups. Every change is recorded in the **Audit Log**.
 
 ## Connections
 
-**Connections** → **New Connection** offers OpenAI, Anthropic, OpenRouter, Fireworks, an
+**Connections** → **New Connection** (on an empty list, **Add connection**) offers OpenAI, Anthropic, OpenRouter, Fireworks, an
 OpenAI-compatible model provider, and an MCP server.
 
 - **Model providers.** Give it a name, a URL where the provider needs one, and an API key. **Test
@@ -47,8 +47,8 @@ refresh. Removing an MCP server with a key stops it from the next request.
 ### Connections your deployment provides
 
 The provider keys in your server's environment (`ANTHROPIC_API_KEY`, `TINFOIL_API_KEY`,
-`FIREWORKS_API_KEY`, `EXA_API_KEY` and the `HAYSTACK_*` settings) appear here as connections that say
-"Provided by your deployment". They are imported once, at the first start that sees them, and from
+`FIREWORKS_API_KEY`, `EXA_API_KEY` and the `HAYSTACK_*` settings) appear here as connections; the API key
+tooltip on each says "Provided by your deployment". They are imported once, at the first start that sees them, and from
 then on the environment variable is no longer read. Change their key or URL here, or turn them off.
 They can't be removed. The Haystack connection also has a **Pipelines** section, which turns each
 Haystack pipeline agent on or off. See
