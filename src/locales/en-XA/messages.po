@@ -232,6 +232,10 @@ msgstr ""
 msgid "{appName} (hosted, private)"
 msgstr ""
 
+#: admin/admin-sidebar.tsx
+msgid "{appName} agent"
+msgstr ""
+
 #: src/components/memory-default-notice/memory-default-notice.tsx
 msgid "{appName} can remember lasting preferences and facts you share. You can turn this off anytime in Settings → Memory."
 msgstr ""
@@ -523,6 +527,10 @@ msgstr ""
 
 #: src/components/xlsx-preview/chart-labels.ts
 msgid "3-D chart"
+msgstr ""
+
+#: admin/api/error-messages.ts
+msgid "A built-in skill already uses this slug or name. Choose another one."
 msgstr ""
 
 #: admin/screens/domains/domain-claim-section.tsx
@@ -3170,6 +3178,7 @@ msgstr ""
 msgid "Create Project"
 msgstr ""
 
+#: admin/screens/org-skills/org-skills-page.tsx
 #: src/components/create-item/context.tsx
 #: src/search/commands/create-commands.ts
 #: src/skills/skills-view.tsx
@@ -3951,6 +3960,7 @@ msgstr ""
 msgid "Edit skill"
 msgstr ""
 
+#: admin/screens/org-skills/org-skills-page.tsx
 #: src/components/create-item/context.tsx
 #: src/skills/skills-view.tsx
 msgid "Edit Skill"
@@ -5666,6 +5676,10 @@ msgstr ""
 msgid "Managed by your deployment — always available, no setup needed."
 msgstr ""
 
+#: src/skills/skill-detail.tsx
+msgid "Managed by your organization"
+msgstr ""
+
 #: src/components/xlsx-preview/chart-labels.ts
 msgid "Map chart"
 msgstr ""
@@ -5750,6 +5764,10 @@ msgstr ""
 #: admin/screens/members/members-filters.tsx
 #: admin/screens/members/members-page.tsx
 msgid "Members"
+msgstr ""
+
+#: admin/screens/org-skills/org-skills-page.tsx
+msgid "Members can no longer use it once their app next loads the organization's skills."
 msgstr ""
 
 #: admin/api/audit-action-labels.ts
@@ -6863,6 +6881,8 @@ msgid "Or enter the 8-digit code"
 msgstr ""
 
 #: admin/api/audit-action-labels.ts
+#: src/skills/organization-badge.tsx
+#: src/skills/skills-list.tsx
 msgid "Organization"
 msgstr ""
 
@@ -7573,6 +7593,7 @@ msgstr ""
 msgid "Remove {removingName} from the waitlist?"
 msgstr ""
 
+#: admin/screens/org-skills/org-skills-page.tsx
 #: admin/screens/sign-in-methods/sign-in-methods-page.tsx
 msgid "Remove {removingName}?"
 msgstr ""
@@ -7615,6 +7636,10 @@ msgstr ""
 msgid "Remove quote"
 msgstr ""
 
+#: admin/screens/org-skills/org-skills-page.tsx
+msgid "Remove skill"
+msgstr ""
+
 #: admin/screens/audit-log/audit-log-filters.tsx
 msgid "Remove the action filter"
 msgstr ""
@@ -7649,6 +7674,10 @@ msgstr ""
 
 #: src/components/remove-bridge-dialog.tsx
 msgid "Remove this bridge?"
+msgstr ""
+
+#: admin/screens/org-skills/org-skills-page.tsx
+msgid "Remove this skill?"
 msgstr ""
 
 #: admin/screens/members/member-form-panel.tsx
@@ -8974,6 +9003,7 @@ msgstr ""
 msgid "Skill updated"
 msgstr ""
 
+#: admin/admin-sidebar.tsx
 #: src/components/settings/agents/agent-detail.tsx
 #: src/layout/sidebar/settings-sidebar.tsx
 #: src/search/commands/navigation.ts
@@ -10249,6 +10279,10 @@ msgstr ""
 
 #: src/lib/device-grant.ts
 msgid "This sign-in request has expired. Start a new one from your terminal."
+msgstr ""
+
+#: admin/api/error-messages.ts
+msgid "This skill no longer exists."
 msgstr ""
 
 #: src/components/share-debug-transcript/use-share-debug-transcript-state.ts
