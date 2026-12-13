@@ -41,6 +41,8 @@ import {
 } from '@/middleware/rate-limit'
 import { createOrgAgentRelayTargetGuard } from '@/org/agent-relay'
 import { createOrgMcpProxyResolver } from '@/org/mcp-proxy'
+import { createDeploymentConnectionReader } from '@/org/deployment-connections'
+import { importDeploymentProviders } from '@/org/deployment-import'
 import { createOrgMemberRoutes } from '@/org/member-routes'
 import { createUniversalProxyRoutes } from '@/proxy/routes'
 import { createUniversalProxyWsRoutes } from '@/proxy/ws'
@@ -84,6 +86,7 @@ export const createApp = async (deps?: AppDeps) => {
   }
 
   await ensureSelfDebugTranscriptClient(database, settings)
+  const deploymentConnections = deps?.deploymentConnections ?? createDeploymentConnectionReader(database)
 
   const app = new Elysia({
     prefix: '/v1',
@@ -166,7 +169,7 @@ export const createApp = async (deps?: AppDeps) => {
       .use(createOidcConfigRoutes())
       .use(createSsoDesktopCallbackRoutes(settings, fetchFn))
       .use(createSsoRoutes({ settings, database, ipRateLimit: createAuthIpRateLimit(database, ipRateLimitSettings) }))
-      .use(createProToolsRoutes(auth, proRateLimit))
+      .use(createProToolsRoutes(auth, proRateLimit, deploymentConnections))
       .use(
         createUniversalProxyRoutes({
           auth,
@@ -181,6 +184,7 @@ export const createApp = async (deps?: AppDeps) => {
         createTinfoilRoutes({
           auth,
           database,
+          deploymentConnections,
           // Keep the route's own transport by default: it reads the HTTP trailers that Bun's `fetch` drops.
           fetchFn: deps?.fetchFn,
           logger: appLogger,
@@ -197,7 +201,12 @@ export const createApp = async (deps?: AppDeps) => {
           targetGuard: createOrgAgentRelayTargetGuard(auth, database),
         }),
       )
-      .use(createSearchRoutes(auth, proRateLimit, { exaClient: deps?.searchExaClient }))
+      .use(
+        createSearchRoutes(auth, proRateLimit, {
+          exaClient: deps?.searchExaClient,
+          deploymentConnections,
+        }),
+      )
       .use(
         createPreviewRoutes({
           auth,
@@ -264,7 +273,7 @@ export const createApp = async (deps?: AppDeps) => {
       .use(createOrgMemberRoutes(auth, database))
       .use(createInvitationRoutes({ database, ipRateLimit: createAuthIpRateLimit(database, ipRateLimitSettings) }))
       .use(createAgentsRoutes(auth))
-      .use(createHaystackRoutes(settings, auth, { fetchFn }))
+      .use(createHaystackRoutes({ settings, auth, database, deploymentConnections, deps: { fetchFn } }))
   )
 }
 
@@ -277,7 +286,6 @@ const brandingStartupWaitMs = 15_000
 const startServer = async () => {
   const settings = getSettings()
   const log = createStandaloneLogger(settings)
-  const tinfoilKeepWarm = createTinfoilKeepWarm(settings, { logger: log })
 
   // Set up logging
   log.info('Starting Thunderbolt Server...')
@@ -299,6 +307,8 @@ const startServer = async () => {
     const { db: bootDb } = await import('@/db/client')
     await ensureImplicitOrganization(bootDb)
     await ensureEnvSsoConnection(bootDb, settings)
+    await importDeploymentProviders(bootDb, settings, log)
+    const tinfoilKeepWarm = createTinfoilKeepWarm(bootDb, { logger: log })
 
     // Downloads the operator's fonts and logos before the server takes traffic, so
     // a pod that joins a rolling deploy serves them from its first /config: a
@@ -371,7 +381,7 @@ const startServer = async () => {
           },
           '🦊 Elysia server started',
         )
-        tinfoilKeepWarm.start()
+        void tinfoilKeepWarm.start()
 
         if (settings.swaggerEnabled) {
           log.info(
