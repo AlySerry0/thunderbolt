@@ -10,6 +10,7 @@ import { orgPolicyDefaults } from '@shared/org-policies'
 import type { OrgResourcesResponse } from '@shared/org-resources'
 import { Elysia } from 'elysia'
 import { loadMemberGroups } from './access'
+import { listMemberAgents } from './agents'
 import { getOrgPolicies } from './policies'
 import { listMemberSkills } from './skills'
 
@@ -24,17 +25,22 @@ export const createOrgMemberRoutes = (auth: Auth, database: typeof DbType) =>
     .use(createAuthMacro(auth))
     .get(
       '/org/resources',
-      async ({ user }): Promise<OrgResourcesResponse> => {
+      async ({ user, request }): Promise<OrgResourcesResponse> => {
         const { adapter } = await auth.$context
         const groups = user.isAnonymous ? null : await loadMemberGroups({ adapter, database }, user.id)
         if (!groups) {
           return {
             policies: orgPolicyDefaults,
             skills: [],
+            agents: [],
           }
         }
-        const [policies, skills] = await Promise.all([getOrgPolicies(database), listMemberSkills(database, groups)])
-        return { policies, skills }
+        const [policies, skills, agents] = await Promise.all([
+          getOrgPolicies(database),
+          listMemberSkills(database, groups),
+          listMemberAgents(database, groups, request),
+        ])
+        return { policies, skills, agents }
       },
       { auth: true },
     )
