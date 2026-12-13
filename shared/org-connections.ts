@@ -28,8 +28,14 @@ export const orgMcpServerTypes = ['http', 'sse'] as const
 
 export type OrgMcpServerType = (typeof orgMcpServerTypes)[number]
 
-/** What the admin API shows of a stored key: whether one is set, and its last 4 characters. */
-export type OrgSecretView = { set: false } | { set: true; last4: string }
+/**
+ * What the admin API shows of a stored key: whether one is set, and its last 4 characters. A key shorter than
+ * `orgSecretLast4MinLength` shows no last 4, so they are never most of it.
+ */
+export type OrgSecretView = { set: false } | { set: true; last4: string | null }
+
+/** The shortest key whose last 4 characters the admin API shows. */
+export const orgSecretLast4MinLength = 12
 
 /** An org MCP server as a member's app sees it. `viaProxy` routes it through the backend proxy. */
 export type MemberOrgMcpServer = {
@@ -60,6 +66,55 @@ export const orgProviderDefaultUrls = {
   fireworks: 'https://api.fireworks.ai/inference/v1',
 } as const satisfies Record<Exclude<OrgCreatableProviderType, 'custom'>, string>
 
+/**
+ * The upstream root of each deployment provider that `orgProviderDefaultUrls` has no entry for: Exa's fixed one, and
+ * Tinfoil's default when `TINFOIL_ENCLAVE_URL` is unset.
+ */
+export const orgDeploymentUrls = { exa: 'https://api.exa.ai', tinfoil: 'https://inference.tinfoil.sh/v1' } as const
+
+/** The deployment providers whose URL comes from the env, so admins may change it. */
+const orgDeploymentUrlProviders = ['anthropic', 'tinfoil', 'haystack'] as const satisfies readonly OrgProviderType[]
+
+/** Whether admins may change a deployment connection's URL: only where the env gave one. */
+export const isOrgDeploymentUrlProvider = (provider: OrgProviderType) =>
+  (orgDeploymentUrlProviders as readonly OrgProviderType[]).includes(provider)
+
+/**
+ * Whether a connection may go without a key: `custom`, and the deployment's Haystack, whose key is optional.
+ * Every other provider needs one, so its key can be replaced but never cleared.
+ */
+export const orgConnectionTakesNoKey = ({
+  provider,
+  origin,
+}: {
+  provider: OrgProviderType
+  origin: OrgResourceOrigin
+}) => provider === 'custom' || (origin === 'deployment' && provider === 'haystack')
+
+/**
+ * A URL as admins see it: its userinfo and its query masked. An admin can never save either, but a URL imported
+ * from the env may carry them, and they can hold a credential.
+ */
+export const maskOrgUrlCredentials = (url: string) => {
+  if (!URL.canParse(url)) {
+    return url
+  }
+  const parsed = new URL(url)
+  if (!parsed.username && !parsed.password && !parsed.search && !parsed.hash) {
+    return url
+  }
+  const userinfo = parsed.username || parsed.password ? '***@' : ''
+  const query = parsed.search ? '?***' : ''
+  const fragment = parsed.hash ? '#***' : ''
+  return `${parsed.protocol}//${userinfo}${parsed.host}${parsed.pathname}${query}${fragment}`
+}
+
+/** The features that stop when a connection of each provider is removed. */
+export type OrgConnectionStopFeature = 'hostedAgent' | 'voice' | 'webSearch' | 'haystackAgents'
+
+/** What stops when a connection is removed: backend features, and the names of the models on it. */
+export type OrgConnectionStops = { features: OrgConnectionStopFeature[]; models: string[] }
+
 /** A provider connection as the admin API shows it. Timestamps are ISO 8601 strings. */
 export type OrgProviderConnection = {
   id: string
@@ -69,19 +124,33 @@ export type OrgProviderConnection = {
   origin: OrgResourceOrigin
   enabled: boolean
   credential: OrgSecretView
+  /** Provider settings, such as the Haystack workspace. */
+  config: OrgConnectionConfig[OrgProviderType]
+  stops: OrgConnectionStops
   createdAt: Timestamp
   updatedAt: Timestamp
 }
 
-/** `url` is for `custom` only; every other provider needs `apiKey`. */
+/** A removed deployment connection, which an admin can add back. `url` is masked like a live one's. */
+export type RemovedOrgConnection = { id: string; provider: OrgProviderType; name: string; url: string }
+
+/**
+ * `url` is for `custom` only, except when adding back a removed connection: then `provider` and `url` name it, and
+ * a creatable provider, Tinfoil, Exa and Haystack are all accepted. Every provider but `custom` and Haystack needs
+ * `apiKey`.
+ */
 export type CreateOrgProviderConnectionBody = {
-  provider: OrgCreatableProviderType
+  provider: OrgProviderType
   name: string
   url?: string
   apiKey?: string
 }
 
-/** At least one field. `apiKey: null` clears the key, for `custom` only; a URL change needs a new key or the clear. */
+/**
+ * At least one field. `apiKey: null` clears the key, for `custom` and the deployment's Haystack only; a URL change
+ * needs a new key or the clear. A deployment connection takes no `name`, and a `url` only for the providers in
+ * `orgDeploymentUrlProviders`.
+ */
 export type UpdateOrgProviderConnectionBody = {
   name?: string
   url?: string
