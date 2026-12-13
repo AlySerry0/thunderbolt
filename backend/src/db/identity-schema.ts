@@ -21,6 +21,9 @@ import { ssoProvider, user } from './auth-schema'
  */
 export const invitationHoldReasons = ['email_unverified', 'domain_claimed_elsewhere', 'domain_unclaimed'] as const
 
+/** Where an invitation is in its life: `in_review` waits for an admin to apply or dismiss it. */
+export const invitationStatuses = ['pending', 'in_review', 'accepted', 'revoked'] as const
+
 export const membershipSourceKinds = [
   'scim',
   'sso',
@@ -195,9 +198,9 @@ export const invitation = pgTable(
       .references(() => organization.id),
     email: text('email').notNull(),
     tokenHash: text('token_hash').notNull().unique(),
-    status: text('status', { enum: ['pending', 'accepted', 'revoked'] })
-      .default('pending')
-      .notNull(),
+    // `in_review`: the person joined another way that can't vouch for the address; an admin applies
+    // or dismisses it, whatever `expires_at` says.
+    status: text('status', { enum: invitationStatuses }).default('pending').notNull(),
     expiresAt: timestamp('expires_at').notNull(),
     // A name for an accepted user without one. The groups are in `invitation_local_group`.
     name: text('name'),
