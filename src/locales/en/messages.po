@@ -10036,6 +10036,10 @@ msgid "This replaces your 24-word phrase. The one you have now will stop working
 msgstr "This replaces your 24-word phrase. The one you have now will stop working, and you will need to save the new one."
 
 #: admin/api/error-messages.ts
+msgid "This request is no longer waiting."
+msgstr "This request is no longer waiting."
+
+#: admin/api/error-messages.ts
 msgid "This request no longer exists."
 msgstr "This request no longer exists."
 
