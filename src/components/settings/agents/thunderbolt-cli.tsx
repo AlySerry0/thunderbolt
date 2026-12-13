@@ -25,6 +25,8 @@ import { IconTile } from '@/components/settings/icon-tile'
 /** Shell one-liner to build the CLI from source when no prebuilt binary applies. */
 const manualBuildCommand = 'cd cli && bun install && bun run build && ./install.sh'
 const cliInstallGuideUrl = 'https://github.com/thunderbird/thunderbolt/blob/main/cli/README.md#install'
+/** The CLI's product name. Like any brand name it isn't translated, so messages place it as `{cliName}`. */
+const cliName = 'Thunderbolt CLI'
 
 /** Secondary line shared by the list row and the detail-header subtitle, the
  *  same pairing rule the agent rows follow via `agentProvenanceLine`. */
@@ -35,17 +37,30 @@ type InstallState =
   | { status: 'success'; result: CliInstallResult }
   | { status: 'error'; message: string; showManualBuild: boolean }
 
-type ThunderboltCliRowProps = {
-  /** Whether the CLI detail panel is open — brightens the row like the agent rows. */
-  isSelected?: boolean
-  /** Opens the CLI detail panel. */
-  onOpen: () => void
+type CliRuntime = {
   /** Test seam for the runtime platform; production reads `getPlatform()`. */
   platform?: CliInstallPlatform
   /** Test seam for the runtime CPU architecture; production reads Tauri's OS plugin. */
   architecture?: CliInstallArchitecture
   /** Test seam for the Tauri check; production reads `isTauri()`. */
   isTauriEnv?: boolean
+}
+
+type ThunderboltCliRowProps = CliRuntime & {
+  /** Whether the CLI detail panel is open — brightens the row like the agent rows. */
+  isSelected?: boolean
+  /** Opens the CLI detail panel. */
+  onOpen: () => void
+}
+
+/**
+ * Whether the CLI row shows: web builds always show it (the detail links to the guide), and a Tauri
+ * build only for an OS/architecture pair with a published binary.
+ */
+export const isThunderboltCliOffered = ({ platform, architecture, isTauriEnv: isTauriEnvProp }: CliRuntime = {}) => {
+  const isTauriEnv = isTauriEnvProp ?? isTauri()
+  const runtimeArchitecture = architecture ?? (isTauriEnv ? arch() : 'unknown')
+  return !isTauriEnv || canInstallThunderboltCli(platform ?? getPlatform(), runtimeArchitecture)
 }
 
 /**
@@ -60,15 +75,10 @@ export const ThunderboltCliRow = ({
   onOpen,
   platform,
   architecture,
-  isTauriEnv: isTauriEnvProp,
+  isTauriEnv,
 }: ThunderboltCliRowProps) => {
   const { i18n, t } = useLingui()
-  const isTauriEnv = isTauriEnvProp ?? isTauri()
-  const runtimeArchitecture = architecture ?? (isTauriEnv ? arch() : 'unknown')
-
-  // Hide the row only on a Tauri build with no published binary for this
-  // OS/architecture; web builds always show it (the detail links to the guide).
-  if (isTauriEnv && !canInstallThunderboltCli(platform ?? getPlatform(), runtimeArchitecture)) {
+  if (!isThunderboltCliOffered({ platform, architecture, isTauriEnv })) {
     return null
   }
 
@@ -77,9 +87,9 @@ export const ThunderboltCliRow = ({
       testId="agent-row-thunderbolt-cli"
       isSelected={isSelected}
       onOpen={onOpen}
-      ariaLabel={t`Open Thunderbolt CLI`}
+      ariaLabel={t`Open ${cliName}`}
       icon={<Terminal className="size-5 text-muted-foreground" aria-hidden="true" />}
-      title={t`Thunderbolt CLI`}
+      title={cliName}
       subtitle={i18n._(cliProvenanceLine)}
     />
   )
@@ -132,7 +142,7 @@ export const ThunderboltCliDetail = ({
           <Terminal className="size-5 text-muted-foreground" aria-hidden="true" />
         </IconTile>
       }
-      title={t`Thunderbolt CLI`}
+      title={cliName}
       subtitle={i18n._(cliProvenanceLine)}
       onClose={onClose}
     >
