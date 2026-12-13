@@ -17,7 +17,7 @@ Open the **Admin** section in the app's sidebar. Organization resources sit in t
 | Agents            | Agents      | External ACP agents for chosen groups, the built-in agent, and the agent policies |
 | Thunderbolt agent | Skills      | Skills the built-in agent loads for every member                                  |
 | Thunderbolt agent | Connections | Model providers and MCP servers, including the ones your deployment provides      |
-| Thunderbolt agent | Models      | Models on those connections, the built-in models' switches, and the model policy  |
+| Thunderbolt agent | Models      | Models on those connections, the built-in models included, and the model policy   |
 
 Models, skills, connections and MCP servers are open to every member. Agents are the one resource
 granted to groups. Every change is recorded in the **Audit Log**.
@@ -42,34 +42,41 @@ OpenAI-compatible model provider, and an MCP server.
   `http` or `ws` on `localhost`.
 
 Removing a connection deletes its key, and members lose it, and any models on it, at their next
-refresh. Removing an MCP server with a key stops it from the next request.
+refresh. The dialog lists what stops. Removing an MCP server with a key stops it from the next request.
 
 ### Connections your deployment provides
 
 The provider keys in your server's environment (`ANTHROPIC_API_KEY`, `TINFOIL_API_KEY`,
 `FIREWORKS_API_KEY`, `EXA_API_KEY` and the `HAYSTACK_*` settings) appear here as connections; the API key
 tooltip on each says "Provided by your deployment". They are imported once, at the first start that sees them, and from
-then on the environment variable is no longer read. Change their key or URL here, or turn them off.
-They can't be removed. The Haystack connection also has a **Pipelines** section, which turns each
+then on the environment variable is no longer read. Change their key or URL here, turn them off, or
+remove them: a removed one is never imported again, and **New Connection** → **Add back** restores it
+with its models once you enter a key. The Haystack connection also has a **Pipelines** section, which turns each
 Haystack pipeline agent on or off. See
 [Configuration](../self-hosting/configuration.md#models-and-inference).
 
 ## Models
 
-**Models** → **New Model** adds models on one of your connections. Choose a connection, then choose
-from the models the provider lists, or enter a model ID. Each model can be edited or turned off later.
+**Models** → **New Model** (on an empty list, **Add Model**) adds models on one of your connections. Choose a connection, then choose
+from the models the provider lists, or enter a model ID. Each model can be edited, turned off or removed
+later. Adding a removed model back restores it as it was.
+Turning a connection off also turns off every model on it. Turning the connection back on leaves those models off: turn each one on again.
+A model can't be turned on while its connection is off; its switch is disabled until you turn the connection back on. Its other settings stay editable.
 A model on a connection that is turned off shows "Connection off" and doesn't reach members.
 
-Company models have no price and no spend limit, only the per-user request rate limit. Their
-requests go through your Thunderbolt server, which adds the connection's key.
+Every model has a visibility and prices, set when you add it and editable later. **Everyone** includes
+people who aren't members of the organization; **Members only** is the default for a model you add.
+Prices are input, output and cache read, in USD per 1M tokens, and a model with no price is refused with
+a 503. Requests go through your Thunderbolt server, which adds the connection's key, and count against
+the spend limits and the per-user request rate limit.
 
 ### Built-in models
 
-The **Built-in models** section lists the models your deployment ships, with a switch each. A model
-that is off is hidden from every model picker and refused by the server, for everyone, including
-people who aren't members of the organization. A switch does nothing while the model's provider
-connection is off or missing, and the row names the connection it needs. See
-[Turning a built-in model off](../self-hosting/models.md#turning-a-built-in-model-off).
+The models your deployment ships are rows in this list, seeded once, visible to **Everyone**, and
+managed like any other: edit, turn off, remove, or add back. A model that is off or removed is hidden
+from every model picker and refused by the server, for everyone, including people who aren't members of
+the organization. It needs its provider's connection too, and the row names it. A confidential model's
+ID can't be changed. See [Managing the built-in models](../self-hosting/models.md#managing-the-built-in-models).
 
 ## Skills
 
@@ -123,8 +130,8 @@ deployment's app name in place of "Thunderbolt" when you set one.
 | Where                  | What appears                                                                                                                                                                                       |
 | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Settings → Connections | Organization MCP servers, marked **Organization**. Members can't edit them or turn them off                                                                                                        |
-| Settings → Models      | Organization models in an **Organization** section, "Managed by your organization", read-only                                                                                                      |
-| The model picker       | Organization models in an **Organization** group, above the member's own. Built-in models that are off are gone                                                                                    |
+| Settings → Models      | Your models in the same list as the built-in ones, shown as Thunderbolt models. A member can turn one off for themselves or customize it, and reset it                                             |
+| The model picker       | Your models next to the built-in ones. Models that are off, removed or Members only for a non-member are gone                                                                                      |
 | Settings → Skills      | Organization skills under **Organization**, read-only                                                                                                                                              |
 | The `/` menu           | Organization skills with an **Organization** badge, for the built-in agent only                                                                                                                    |
 | Settings → Agents      | The agents granted to the member's groups under **Organization agents**, labeled "Organization agent", and your deployment's agents under **System agents**, labeled "Deployment agent". Read-only |
@@ -133,8 +140,18 @@ deployment's app name in place of "Thunderbolt" when you set one.
 A member's own skill with the same slug or name hides the organization's for that member. Provider
 connections and their keys never reach members' devices: members see only the models on them.
 
-When a company model is turned off or removed, a chat on it shows the model as unavailable and asks
-the member to pick another one. It never moves to a different model on its own.
+Your models reach a member's app through the same channel as the built-in ones, so they appear without
+an extra step at the member's next launch. Some things follow from that:
+
+- A Members only model reaches a member's app at the next launch after they sign in. A signed-out person
+  doesn't get it.
+- Removing a model, or turning it off, behaves like retiring a built-in: the app drops it at its next
+  refresh, and a chat on it moves to the first model the member can use. Until then, sending to it shows
+  the model as unavailable. Adding it back restores it, including a member's own edits to it.
+- A model's confidentiality is fixed once a member has the model. Changing it later reaches only
+  devices that don't have the model yet.
+- Members can see the upstream model ID, since it is the model's ID in their app. They never see the
+  connection's URL or key.
 
 ## Privacy
 
