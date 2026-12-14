@@ -117,14 +117,13 @@ export type DeepsetResultPayload = z.infer<typeof deepsetResultPayloadSchema>
  * documentation does not promise the field. A billed count the ledger's `integer` columns cannot hold reads as no
  * usage, so the turn's missing-usage warning fires instead of the observer dropping it silently.
  */
-const tokenCount = z.number().int().min(0)
-const billedTokenCount = tokenCount.max(maxPostgresInteger)
+const billedTokenCount = z.number().int().min(0).max(maxPostgresInteger)
 
 export const deepsetUsageSchema = z.object({
   input_tokens: billedTokenCount,
   output_tokens: billedTokenCount,
   total_tokens: billedTokenCount,
-  input_tokens_details: z.object({ cached_tokens: tokenCount }).optional(),
+  input_tokens_details: z.object({ cached_tokens: billedTokenCount }).optional(),
 })
 
 export type DeepsetUsage = z.infer<typeof deepsetUsageSchema>

@@ -174,16 +174,29 @@ describe('/v1/admin/org-agents', () => {
 
     it('stores the price sent on create under the agent id, and reads it back for the ledger', async () => {
       await makeAdmin()
-      const created = await create({ prices: { input: 2.5, output: 3 } })
-      expect(created.prices).toEqual({ input: 2.5, output: 3 })
-      expect(((await (await call('GET', `/${created.id}`)).json()) as AdminOrgAgent).prices).toEqual({
-        input: 2.5,
-        output: 3,
+      const prices = { input: 2.5, output: 3, cacheRead: 0.25 }
+      const created = await create({ prices })
+      expect(created.prices).toEqual(prices)
+      expect(((await (await call('GET', `/${created.id}`)).json()) as AdminOrgAgent).prices).toEqual(prices)
+      expect(await priceRow(created.id)).toMatchObject({
+        inputNanoUsdPerToken: 2_500n,
+        outputNanoUsdPerToken: 3_000n,
+        cacheReadNanoUsdPerToken: 250n,
       })
-      expect(await priceRow(created.id)).toMatchObject({ inputNanoUsdPerToken: 2_500n, outputNanoUsdPerToken: 3_000n })
       expect((await events('org_agent.updated')).map((event) => event.changes)).toEqual([
-        { prices: { from: null, to: { input: 2.5, output: 3, cacheRead: null } } },
+        { prices: { from: null, to: prices } },
       ])
+    })
+
+    it('keeps an omitted cache price and clears it on null', async () => {
+      await makeAdmin()
+      const created = await create({ prices: { input: 1, output: 2, cacheRead: 0 } })
+      const prices = { input: 3, output: 2 }
+      const kept = await call('PATCH', `/${created.id}`, { prices })
+      expect(await kept.json()).toMatchObject({ prices: { ...prices, cacheRead: 0 } })
+      const cleared = await call('PATCH', `/${created.id}`, { prices: { ...prices, cacheRead: null } })
+      expect(await cleared.json()).toMatchObject({ prices: { ...prices, cacheRead: null } })
+      expect((await priceRow(created.id)).cacheReadNanoUsdPerToken).toBeNull()
     })
 
     it('reads null when no price was sent, and writes no row', async () => {
@@ -196,7 +209,7 @@ describe('/v1/admin/org-agents', () => {
       const list = (await (await call('GET', '')).json()) as { items: AdminOrgAgent[] }
       expect(list.items.map(({ id, prices }) => [id, prices])).toEqual([
         [created.id, null],
-        [priced.id, { input: 1, output: 2 }],
+        [priced.id, { input: 1, output: 2, cacheRead: null }],
       ])
     })
 
@@ -205,7 +218,7 @@ describe('/v1/admin/org-agents', () => {
       const created = await create({ prices: { input: 2.5, output: 3 } })
       const updated = await call('PATCH', `/${created.id}`, { prices: { input: 5, output: 0 } })
       expect(updated.status).toBe(200)
-      expect(((await updated.json()) as AdminOrgAgent).prices).toEqual({ input: 5, output: 0 })
+      expect(((await updated.json()) as AdminOrgAgent).prices).toEqual({ input: 5, output: 0, cacheRead: null })
       expect((await call('PATCH', `/${created.id}`, { prices: { input: 5, output: 0 } })).status).toBe(200)
       // The query has no order: match each event by its change.
       const updates = await events('org_agent.updated')
@@ -233,7 +246,7 @@ describe('/v1/admin/org-agents', () => {
       const created = await create()
       await call('PATCH', `/${created.id}`, { prices: { input: 1, output: 2 } })
       const renamed = await call('PATCH', `/${created.id}`, { name: 'Renamed' })
-      expect(((await renamed.json()) as AdminOrgAgent).prices).toEqual({ input: 1, output: 2 })
+      expect(((await renamed.json()) as AdminOrgAgent).prices).toEqual({ input: 1, output: 2, cacheRead: null })
     })
 
     it('keeps the cost of a turn recorded before the price changed', async () => {
@@ -264,7 +277,7 @@ describe('/v1/admin/org-agents', () => {
       expect(fresh.map(({ costNanoUsd }) => costNanoUsd)).toEqual([11_000_000n])
     })
 
-    it('refuses a negative price, one over the maximum, one finer than storage, a cache price and half a price', async () => {
+    it('refuses incomplete prices and rates outside the range or precision of storage', async () => {
       await makeAdmin()
       const created = await create()
       const bad = [
@@ -272,7 +285,9 @@ describe('/v1/admin/org-agents', () => {
         { input: 1, output: maxOrgModelPriceUsdPerMTok + 1 },
         { input: 0.0004, output: 1 },
         { input: 1, output: 2.0004 },
-        { input: 1, output: 1, cacheRead: 0.1 },
+        { input: 1, output: 1, cacheRead: -1 },
+        { input: 1, output: 1, cacheRead: maxOrgModelPriceUsdPerMTok + 1 },
+        { input: 1, output: 1, cacheRead: 0.0004 },
         { input: 1 },
         { output: 1 },
         {},

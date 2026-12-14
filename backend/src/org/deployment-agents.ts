@@ -7,7 +7,8 @@ import type { db as DbType, QueryableDatabase } from '@/db/client'
 import { orgAgent, orgProviderConnection } from '@/db/schema'
 import { insertAuditEvent } from '@/identity/audit/write'
 import { getCurrentOrganizationId } from '@/identity/current-organization'
-import type { OrgAgentPrices, OrgDeploymentAgent, OrgDeploymentAgentConfig } from '@shared/org-agents'
+import type { OrgDeploymentAgent, OrgDeploymentAgentConfig } from '@shared/org-agents'
+import type { OrgModelPricesInput } from '@shared/org-models'
 import { and, asc, eq, isNull } from 'drizzle-orm'
 import { agentNotFound } from './agents'
 import {
@@ -56,13 +57,13 @@ const deploymentAgentWhere = (id?: string) =>
     id === undefined ? undefined : eq(orgAgent.id, id),
   )
 
-const toDeploymentAgent = ({ agent, priceInput, priceOutput }: AgentWithPricesRow): OrgDeploymentAgent => ({
-  id: agent.id,
-  name: agent.name,
-  description: agent.description,
-  enabled: agent.enabled,
-  allowedByEnv: isAgentAllowed(getSettings(), agent.id),
-  prices: toAgentPrices(priceInput, priceOutput),
+const toDeploymentAgent = (row: AgentWithPricesRow): OrgDeploymentAgent => ({
+  id: row.agent.id,
+  name: row.agent.name,
+  description: row.agent.description,
+  enabled: row.agent.enabled,
+  allowedByEnv: isAgentAllowed(getSettings(), row.agent.id),
+  prices: toAgentPrices(row),
 })
 
 /**
@@ -86,7 +87,7 @@ type DeploymentAgentChanges = { enabled?: { from: boolean; to: boolean }; prices
  */
 export const updateDeploymentAgent = (
   database: typeof DbType,
-  { id, enabled, prices, actorId }: { id: string; enabled?: boolean; prices?: OrgAgentPrices; actorId: string },
+  { id, enabled, prices, actorId }: { id: string; enabled?: boolean; prices?: OrgModelPricesInput; actorId: string },
 ): Promise<OrgDeploymentAgent> =>
   database.transaction(async (tx) => {
     const [row] = await tx.select().from(orgAgent).where(deploymentAgentWhere(id)).for('update')

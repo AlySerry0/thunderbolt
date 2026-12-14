@@ -55,10 +55,40 @@ describe('observeAgentUsage', () => {
     })
   })
 
-  it('keeps the reported total and drops cache and reasoning counts', () => {
-    const usage = { inputTokens: 100, outputTokens: 10, totalTokens: 150, cachedReadTokens: 500, thoughtTokens: 3 }
+  it('counts the rest of a turn when ACP sends null for a cache count', () => {
+    const usage = { inputTokens: 10, outputTokens: 4, cachedReadTokens: null, cachedWriteTokens: 6 }
+    expect(observeAgentUsage(turnResult(usage))).toEqual({
+      inputTokens: 10,
+      outputTokens: 4,
+      cacheWriteTokens: 6,
+      totalTokens: 20,
+    })
+  })
 
-    expect(observeAgentUsage(turnResult(usage))).toEqual({ inputTokens: 100, outputTokens: 10, totalTokens: 150 })
+  it('keeps cache reads and writes separate from input and respects the reported total', () => {
+    const usage = {
+      inputTokens: 100,
+      outputTokens: 10,
+      totalTokens: 633,
+      cachedReadTokens: 500,
+      cachedWriteTokens: 20,
+      thoughtTokens: 3,
+    }
+
+    expect(observeAgentUsage(turnResult(usage))).toEqual({
+      inputTokens: 100,
+      outputTokens: 10,
+      totalTokens: 633,
+      cacheReadTokens: 500,
+      cacheWriteTokens: 20,
+    })
+  })
+
+  it('sums all four counts up to the Postgres integer limit', () => {
+    const usage = { inputTokens: 1, outputTokens: 2, cachedReadTokens: maxPostgresInteger - 6, cachedWriteTokens: 3 }
+    expect(observeAgentUsage(turnResult(usage))?.totalTokens).toBe(maxPostgresInteger)
+    expect(observeAgentUsage(turnResult({ ...usage, cachedWriteTokens: 4 }))).toBeNull()
+    expect(observeAgentUsage(turnResult({ ...usage, cachedWriteTokens: 6, totalTokens: 10 }))).toBeNull()
   })
 
   it('accepts the Postgres integer limit exactly', () => {
@@ -162,6 +192,9 @@ describe('observeAgentUsage', () => {
   it.each([
     ['negative input', { inputTokens: -1, outputTokens: 1 }],
     ['negative output', { inputTokens: 1, outputTokens: -1 }],
+    ['negative cache reads', { inputTokens: 1, outputTokens: 1, cachedReadTokens: -1 }],
+    ['fractional cache writes', { inputTokens: 1, outputTokens: 1, cachedWriteTokens: 0.5 }],
+    ['oversized cache reads', { inputTokens: 1, outputTokens: 1, cachedReadTokens: maxPostgresInteger + 1 }],
     ['fractional input', { inputTokens: 1.5, outputTokens: 1 }],
     ['text input', { inputTokens: '10', outputTokens: 1 }],
     ['missing output', { inputTokens: 10 }],

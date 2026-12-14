@@ -2,14 +2,14 @@
  * All rights reserved. See admin/LICENSE.
  * Enterprise support and licensing: contact info@thunderbolt.io. */
 
-import { Trans } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { maxOrgModelPriceUsdPerMTok } from '@shared/org-models'
 import { useFormatters } from '@/i18n/use-formatters'
 import { OrgModelPriceFields } from '../org-models/org-model-extra-fields'
 import type { PriceFields } from '../org-models/org-model-pricing'
 
 /**
- * An agent's or pipeline's input and output price, in USD per 1M tokens, both optional on a new agent.
+ * An agent's or pipeline's prices in USD per 1M tokens.
  * `isInvalid` shows the error under the fields.
  */
 export const AgentPriceFields = ({
@@ -27,6 +27,7 @@ export const AgentPriceFields = ({
   isInvalid: boolean
   disabled?: boolean
 }) => {
+  const { t } = useLingui()
   const max = useFormatters().number(maxOrgModelPriceUsdPerMTok)
   return (
     <div className="flex shrink-0 flex-col gap-2">
@@ -36,11 +37,12 @@ export const AgentPriceFields = ({
         fields={fields}
         onChange={(field, value) => onChange({ ...fields, [field]: value })}
         disabled={disabled}
-        hideCacheRead
+        cacheReadHelp={t`Leave this blank to bill cache reads at the input price.`}
         error={
           isInvalid && (
             <Trans>
-              Enter both prices as plain numbers from 0 to {max}, with a period for decimals. Enter 0 for a free agent.
+              Enter input and output prices, and optionally a cache read price, as numbers from 0 to {max} with a period
+              for decimals. Enter 0 to make a price free.
             </Trans>
           )
         }

@@ -57,6 +57,7 @@ const PriceInput = ({
   onChange,
   disabled,
   error,
+  help,
 }: {
   id: string
   label: string
@@ -65,6 +66,7 @@ const PriceInput = ({
   disabled?: boolean
   /** The id of the error shown for the group, set while the group is invalid. */
   error?: string
+  help?: string
 }) => (
   <div className="flex min-w-0 flex-1 flex-col gap-1">
     <Label htmlFor={id}>{label}</Label>
@@ -77,15 +79,19 @@ const PriceInput = ({
       onChange={(event) => onChange(event.target.value)}
       disabled={disabled}
       aria-invalid={!!error}
-      aria-describedby={error}
+      aria-describedby={[error, help && `${id}-help`].filter(Boolean).join(' ') || undefined}
     />
+    {help && (
+      <p id={`${id}-help`} className="text-sm text-muted-foreground">
+        {help}
+      </p>
+    )}
   </div>
 )
 
 /**
  * A model's input, output and cache read prices, in USD per 1M tokens. `idPrefix` keeps the ids of several
- * models apart. `error` shows under the group and is tied to its inputs. Agents and pipelines have no
- * cache read price, so they set `hideCacheRead`.
+ * models apart. `error` shows under the group and is tied to its inputs.
  */
 export const OrgModelPriceFields = ({
   idPrefix,
@@ -93,7 +99,7 @@ export const OrgModelPriceFields = ({
   fields,
   onChange,
   disabled,
-  hideCacheRead,
+  cacheReadHelp,
   error: formError,
 }: {
   idPrefix: string
@@ -102,7 +108,7 @@ export const OrgModelPriceFields = ({
   fields: PriceFields
   onChange: (field: keyof PriceFields, value: string) => void
   disabled?: boolean
-  hideCacheRead?: boolean
+  cacheReadHelp?: string
   /** The form's complaint; a price finer than the ledger stores gets its own, shown instead. */
   error?: ReactNode
 }) => {
@@ -139,16 +145,15 @@ export const OrgModelPriceFields = ({
             disabled={disabled}
             error={errorId}
           />
-          {!hideCacheRead && (
-            <PriceInput
-              id={`${idPrefix}-cache-read`}
-              label={t`Cache read price`}
-              value={fields.cacheRead}
-              onChange={(value) => onChange('cacheRead', value)}
-              disabled={disabled}
-              error={errorId}
-            />
-          )}
+          <PriceInput
+            id={`${idPrefix}-cache-read`}
+            label={t`Cache read price`}
+            value={fields.cacheRead}
+            onChange={(value) => onChange('cacheRead', value)}
+            disabled={disabled}
+            error={errorId}
+            help={cacheReadHelp}
+          />
         </div>
       </fieldset>
       {error && (

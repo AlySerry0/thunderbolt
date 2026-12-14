@@ -11,7 +11,7 @@ import { AdminApiError } from '../../api/client'
 import { adminQueryKeys } from '../../api/query-keys'
 import { useAdminApi } from '../../api/use-admin-api'
 import type { ResourcePageState } from '../../components/use-resource-page-state'
-import { agentPriceChange, type PriceFields, priceFieldsOf, samePrices } from '../org-models/org-model-pricing'
+import { priceChange, type PriceFields, priceFieldsOf, samePrices } from '../org-models/org-model-pricing'
 import { grantBodyTarget, grantTargetKey } from './use-grantable-groups'
 
 /** Config and grants, held together until Save, as one request saves them. */
@@ -20,7 +20,6 @@ export type AgentDraft = {
   description: string
   category: OrgAgentCategory
   url: string
-  /** Typed prices; the cache read stays empty, as agents have none. */
   prices: PriceFields
   /** Grant target keys: see `grantTargetKey`. */
   groupKeys: string[]
@@ -68,7 +67,7 @@ export const updateBody = (
   const toTargets = (keys: string[]) => keys.flatMap((key) => targets.get(key) ?? [])
   const added = toTargets(draft.groupKeys.filter((key) => !opened.groupKeys.includes(key)))
   const removed = toTargets(opened.groupKeys.filter((key) => !draft.groupKeys.includes(key)))
-  const { prices } = agentPriceChange(draft.prices, opened.prices)
+  const { prices } = priceChange(draft.prices, opened.prices)
   return {
     ...(draft.name.trim() !== opened.name && { name: draft.name.trim() }),
     ...(draft.description.trim() !== opened.description && { description: draft.description.trim() }),
@@ -148,7 +147,7 @@ export const useAgentEditorState = ({ agent, page, targets, groups }: UseAgentEd
   const isDirty = isAgentDraftDirty(draft, opened)
   const url = draft.url.trim()
   const validation = validateOrgAgentUrl(url)
-  const { prices, isInvalid: priceIsInvalid } = agentPriceChange(draft.prices, opened.prices)
+  const { prices, isInvalid: priceIsInvalid } = priceChange(draft.prices, opened.prices)
 
   const patch = (update: Partial<AgentDraft>) => {
     dispatch({ type: 'edited', update })

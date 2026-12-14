@@ -170,24 +170,26 @@ describe('useAgentEditorState', () => {
       expect(saves(free.harness.requests)[0].body).not.toHaveProperty('prices')
     })
 
-    it('opens with the stored prices and, when only they change, saves a body of just prices', async () => {
-      const { harness, result } = renderEditor(makeOrgAgent({ prices: { input: 2, output: 8 } }))
-      expect(result.current.editor.draft.prices).toEqual(typed('2', '8'))
+    it('opens with the stored prices and clears a cache read price on its own', async () => {
+      const { harness, result } = renderEditor(makeOrgAgent({ prices: { input: 2, output: 8, cacheRead: 0.25 } }))
+      expect(result.current.editor.draft.prices).toEqual({ input: '2', output: '8', cacheRead: '0.25' })
       expect(result.current.editor.isDirty).toBe(false)
 
-      act(() => result.current.editor.patch({ prices: typed('2', '9') }))
+      act(() => result.current.editor.patch({ prices: typed('2', '8') }))
       expect(result.current.editor.isDirty).toBe(true)
       expect(result.current.page.dirty).toBe(true)
       expect(result.current.editor.canSave).toBe(true)
       await submit(result.current.editor)
       await flush()
 
-      expect(saves(harness.requests).map((request) => request.body)).toEqual([{ prices: { input: 2, output: 9 } }])
+      expect(saves(harness.requests).map((request) => request.body)).toEqual([
+        { prices: { input: 2, output: 8, cacheRead: null } },
+      ])
       expect(result.current.editor.isDirty).toBe(false)
     })
 
     it("does not count 2 retyped as 2.00 as a change, so another admin's newer price is not overwritten", async () => {
-      const { harness, result } = renderEditor(makeOrgAgent({ prices: { input: 2, output: 8 } }))
+      const { harness, result } = renderEditor(makeOrgAgent({ prices: { input: 2, output: 8, cacheRead: null } }))
       act(() => result.current.editor.patch({ prices: typed('2.00', '8') }))
       expect(result.current.editor.isDirty).toBe(false)
       expect(result.current.page.dirty).toBe(false)
@@ -231,7 +233,7 @@ describe('useAgentEditorState', () => {
     })
 
     it('blocks emptying both fields of an agent that has a price; 0 is the way to zero it', async () => {
-      const { harness, result } = renderEditor(makeOrgAgent({ prices: { input: 2, output: 8 } }))
+      const { harness, result } = renderEditor(makeOrgAgent({ prices: { input: 2, output: 8, cacheRead: null } }))
       act(() => result.current.editor.patch({ prices: typed('', '') }))
       expect(result.current.editor.priceIsInvalid).toBe(true)
       expect(result.current.editor.canSave).toBe(false)
@@ -240,7 +242,9 @@ describe('useAgentEditorState', () => {
       expect(result.current.editor.canSave).toBe(true)
       await submit(result.current.editor)
       await flush()
-      expect(saves(harness.requests).map((request) => request.body)).toEqual([{ prices: { input: 0, output: 0 } }])
+      expect(saves(harness.requests).map((request) => request.body)).toEqual([
+        { prices: { input: 0, output: 0, cacheRead: null } },
+      ])
     })
   })
 
@@ -324,8 +328,8 @@ describe('useAgentEditorState', () => {
 
   it("keeps another agent's unsaved edit when a delayed save of the first one lands", async () => {
     const typed = (output: string) => ({ input: '2', output, cacheRead: '' })
-    const agentA = makeOrgAgent({ id: 'agent-a', name: 'A', prices: { input: 2, output: 8 } })
-    const agentB = makeOrgAgent({ id: 'agent-b', name: 'B', prices: { input: 2, output: 8 } })
+    const agentA = makeOrgAgent({ id: 'agent-a', name: 'A', prices: { input: 2, output: 8, cacheRead: null } })
+    const agentB = makeOrgAgent({ id: 'agent-b', name: 'B', prices: { input: 2, output: 8, cacheRead: null } })
     const base = agentBackend({ agents: [agentA, agentB] })
     let release = () => {}
     const held = new Promise<void>((resolve) => {
@@ -377,7 +381,7 @@ describe('useAgentEditorState', () => {
       harness.queryClient
         .getQueryData<AdminOrgAgent[]>(adminQueryKeys.orgAgents.list())
         ?.find((a) => a.id === 'agent-a')?.prices,
-    ).toEqual({ input: 2, output: 9 })
+    ).toEqual({ input: 2, output: 9, cacheRead: null })
   })
 
   it("keeps another agent's unsaved edit when the re-read after a conflict on the first one lands late", async () => {

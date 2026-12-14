@@ -194,7 +194,7 @@ export const recordInferenceUsage = async (
 
 /**
  * Record one turn of an org agent as a settled row. The agent's price comes from `inference_prices`; an agent
- * without one costs nothing, and its row is still written. Only input, output and total tokens are kept.
+ * without one costs nothing, and its row is still written. Agent cache writes bill as ordinary input.
  */
 export const recordAgentUsage = async (
   database: InferenceDatabase,
@@ -209,7 +209,12 @@ export const recordAgentUsage = async (
     id: crypto.randomUUID(),
     userId,
     price,
-    counts: { promptTokens: usage.inputTokens, completionTokens: usage.outputTokens, totalTokens: usage.totalTokens },
+    counts: {
+      promptTokens: usage.inputTokens + (usage.cacheReadTokens ?? 0) + (usage.cacheWriteTokens ?? 0),
+      cacheReadTokens: usage.cacheReadTokens,
+      completionTokens: usage.outputTokens,
+      totalTokens: usage.totalTokens,
+    },
   })
 }
 

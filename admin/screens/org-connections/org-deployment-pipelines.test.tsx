@@ -103,7 +103,7 @@ describe('OrgDeploymentPipelines', () => {
   })
 
   describe('prices', () => {
-    const priced = { ...hr, prices: { input: 2, output: 8 } }
+    const priced = { ...hr, prices: { input: 2, output: 8, cacheRead: null } }
     const open = (name: string) => fireEvent.click(screen.getByRole('button', { name: `Edit prices for ${name}` }))
     const fill = (label: string, value: string) =>
       fireEvent.change(within(screen.getByRole('dialog')).getByLabelText(label), { target: { value } })
@@ -117,13 +117,14 @@ describe('OrgDeploymentPipelines', () => {
       expect(rowOf('Legal')).not.toHaveTextContent('Input')
     })
 
-    it('opens a dialog filled from the row, with no cache field and Save off until something changes', async () => {
+    it('opens with the stored prices and disables Save until something changes', async () => {
       await renderPipelines(pipelineBackend([priced, legal]))
       open('HR Docs')
       expect(screen.getByRole('dialog')).toHaveTextContent('Prices for HR Docs')
       expect(screen.getByLabelText('Input price')).toHaveValue('2')
       expect(screen.getByLabelText('Output price')).toHaveValue('8')
-      expect(screen.queryByLabelText('Cache read price')).not.toBeInTheDocument()
+      expect(screen.getByLabelText('Cache read price')).toHaveValue('')
+      expect(screen.getByText(/bill cache reads at the input price/)).toBeInTheDocument()
       expect(saveButton()).toBeDisabled()
     })
 
@@ -144,15 +145,18 @@ describe('OrgDeploymentPipelines', () => {
       open('HR Docs')
       fill('Input price', '1.50')
       fill('Output price', '6')
+      fill('Cache read price', '0')
       fireEvent.click(saveButton())
       await flush()
 
       expect(patches(harness.requests)).toMatchObject([
-        { path: 'admin/deployment-agents/hr-docs', body: { prices: { input: 1.5, output: 6 } } },
+        { path: 'admin/deployment-agents/hr-docs', body: { prices: { input: 1.5, output: 6, cacheRead: 0 } } },
       ])
       expect(patches(harness.requests)[0].body).not.toHaveProperty('enabled')
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
-      expect(rowOf('HR Docs')).toHaveTextContent('Input 1.5 · Output 6 USD per 1M tokens')
+      expect(rowOf('HR Docs')).toHaveTextContent('Input 1.5 · Output 6 · Cache read 0 USD per 1M tokens')
+      open('HR Docs')
+      expect(screen.getByLabelText('Cache read price')).toHaveValue('0')
     })
 
     it('shows the saved price even when the list refetch after the save fails', async () => {
@@ -219,7 +223,7 @@ describe('OrgDeploymentPipelines', () => {
       await flush()
       expect(patches(harness.requests)).toHaveLength(1)
 
-      release.resolve({ body: { ...hr, prices: { input: 1, output: 2 } } })
+      release.resolve({ body: { ...hr, prices: { input: 1, output: 2, cacheRead: null } } })
       await flush()
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
       expect(patches(harness.requests)).toHaveLength(1)
@@ -247,7 +251,7 @@ describe('OrgDeploymentPipelines', () => {
 
       open('HR Docs')
       fill('Input price', '3')
-      release.resolve({ body: { ...hr, prices: { input: 1, output: 2 } } })
+      release.resolve({ body: { ...hr, prices: { input: 1, output: 2, cacheRead: null } } })
       await flush()
 
       expect(screen.getByRole('dialog')).toBeInTheDocument()
@@ -264,7 +268,7 @@ describe('OrgDeploymentPipelines', () => {
       fill('Output price', '9')
       act(() => {
         harness.queryClient.setQueryData(adminQueryKeys.orgDeploymentAgents, [
-          { ...hr, prices: { input: 2, output: 10 } },
+          { ...hr, prices: { input: 2, output: 10, cacheRead: null } },
         ])
       })
       await flush()
@@ -277,7 +281,7 @@ describe('OrgDeploymentPipelines', () => {
       fill('Input price', text)
       fill('Output price', '6')
       expect(screen.getByLabelText('Input price')).toHaveValue(text)
-      expect(screen.getByText(/Enter both prices/)).toBeInTheDocument()
+      expect(screen.getByText(/Enter input and output prices/)).toBeInTheDocument()
       expect(saveButton()).toBeDisabled()
       expect(patches(harness.requests)).toEqual([])
     })
@@ -286,14 +290,14 @@ describe('OrgDeploymentPipelines', () => {
       await renderPipelines(pipelineBackend([priced, legal]))
       open('Legal')
       fill('Input price', '1')
-      expect(screen.getByText(/Enter both prices/)).toBeInTheDocument()
+      expect(screen.getByText(/Enter input and output prices/)).toBeInTheDocument()
       expect(saveButton()).toBeDisabled()
       fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }))
 
       open('HR Docs')
       fill('Input price', '')
       fill('Output price', '')
-      expect(screen.getByText(/Enter both prices/)).toBeInTheDocument()
+      expect(screen.getByText(/Enter input and output prices/)).toBeInTheDocument()
       expect(saveButton()).toBeDisabled()
     })
 
@@ -316,15 +320,15 @@ describe('OrgDeploymentPipelines', () => {
       expect(input).not.toHaveAttribute('aria-describedby')
 
       fill('Input price', '1000000.01')
-      const alert = screen.getByText(/Enter both prices/)
-      expect(alert).toHaveTextContent('from 0 to 1,000,000,')
+      const alert = screen.getByText(/Enter input and output prices/)
+      expect(alert).toHaveTextContent('from 0 to 1,000,000')
       for (const field of [input, output]) {
         expect(field).toHaveAttribute('aria-invalid', 'true')
         expect(field).toHaveAttribute('aria-describedby', alert.id)
       }
       fill('Input price', '1000000')
       fill('Output price', '5')
-      expect(screen.queryByText(/Enter both prices/)).not.toBeInTheDocument()
+      expect(screen.queryByText(/Enter input and output prices/)).not.toBeInTheDocument()
     })
 
     it('stays open with the error when the save is refused, and lets the admin try again', async () => {

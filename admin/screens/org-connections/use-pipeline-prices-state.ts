@@ -4,10 +4,11 @@
 
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
-import type { OrgAgentPrices, OrgDeploymentAgent } from '@shared/org-agents'
+import type { OrgDeploymentAgent } from '@shared/org-agents'
+import type { OrgModelPricesInput } from '@shared/org-models'
 import { adminQueryKeys } from '../../api/query-keys'
 import { useAdminApi } from '../../api/use-admin-api'
-import { agentPriceChange, priceFieldsOf } from '../org-models/org-model-pricing'
+import { priceChange, priceFieldsOf } from '../org-models/org-model-pricing'
 
 /**
  * The fields of one pipeline's price dialog. The dialog mounts afresh for each open, so the fields start
@@ -21,12 +22,12 @@ export const usePipelinePricesState = (pipeline: OrgDeploymentAgent, onSaved: ()
   const queryClient = useQueryClient()
   const [opened] = useState(() => priceFieldsOf(pipeline.prices))
   const [fields, setFields] = useState(opened)
-  const { prices, isInvalid } = agentPriceChange(fields, opened)
+  const { prices, isInvalid } = priceChange(fields, opened)
 
   const isSubmitting = useRef(false)
 
   const save = useMutation({
-    mutationFn: (next: OrgAgentPrices) => api.orgDeploymentAgents.update(pipeline.id, { prices: next }),
+    mutationFn: (next: OrgModelPricesInput) => api.orgDeploymentAgents.update(pipeline.id, { prices: next }),
     onSuccess: (updated) => {
       queryClient.setQueryData<OrgDeploymentAgent[]>(adminQueryKeys.orgDeploymentAgents, (list) =>
         list?.map((item) => (item.id === pipeline.id ? { ...item, prices: updated.prices } : item)),

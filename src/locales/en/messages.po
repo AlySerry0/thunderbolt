@@ -4471,8 +4471,16 @@ msgstr "Enter an API key to test the connection before saving."
 #~ msgstr "Enter both prices as numbers from 0 up. Enter 0 for a free agent."
 
 #: admin/screens/agents/agent-price-fields.tsx
-msgid "Enter both prices as plain numbers from 0 to {max}, with a period for decimals. Enter 0 for a free agent."
-msgstr "Enter both prices as plain numbers from 0 to {max}, with a period for decimals. Enter 0 for a free agent."
+#~ msgid "Enter both prices as plain numbers from 0 to {max}, with a period for decimals. Enter 0 for a free agent."
+#~ msgstr "Enter both prices as plain numbers from 0 to {max}, with a period for decimals. Enter 0 for a free agent."
+
+#: admin/screens/agents/agent-price-fields.tsx
+msgid "Enter input and output prices, and optionally a cache read price, as numbers from 0 to {max} with a period for decimals. Enter 0 to make a price free."
+msgstr "Enter input and output prices, and optionally a cache read price, as numbers from 0 to {max} with a period for decimals. Enter 0 to make a price free."
+
+#: admin/screens/agents/agent-price-fields.tsx
+#~ msgid "Enter input and output prices. Use numbers from 0 to {max}, with a period for decimals."
+#~ msgstr "Enter input and output prices. Use numbers from 0 to {max}, with a period for decimals."
 
 #: src/components/sync-setup/recovery-key-entry-step.tsx
 msgid "Enter recovery phrase"
@@ -5372,6 +5380,10 @@ msgid "Input"
 msgstr "Input"
 
 #: admin/screens/org-connections/org-pipeline-prices.tsx
+msgid "Input {input} · Output {output} · Cache read {cacheRead} USD per 1M tokens"
+msgstr "Input {input} · Output {output} · Cache read {cacheRead} USD per 1M tokens"
+
+#: admin/screens/org-connections/org-pipeline-prices.tsx
 msgid "Input {input} · Output {output} USD per 1M tokens"
 msgstr "Input {input} · Output {output} USD per 1M tokens"
 
@@ -5801,6 +5813,10 @@ msgstr "Leave blank to keep the current one."
 #: src/components/logout-modal.tsx
 msgid "Leave data on device"
 msgstr "Leave data on device"
+
+#: admin/screens/agents/agent-price-fields.tsx
+msgid "Leave this blank to bill cache reads at the input price."
+msgstr "Leave this blank to bill cache reads at the input price."
 
 #: admin/components/resource-page-dialogs.tsx
 #: admin/screens/identity-providers/connection-editor.tsx

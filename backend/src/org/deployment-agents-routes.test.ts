@@ -97,17 +97,21 @@ describe('deployment agent switches', () => {
     const events = () => harness.db.select().from(auditEvent).where(eq(auditEvent.action, 'org_agent.updated'))
 
     it('prices a pipeline with no change to its switch, auditing it, and nothing for the same price again', async () => {
-      const response = await switchAgent('hr-docs', { prices: { input: 2.5, output: 3 } })
-      expect(await response.json()).toMatchObject({ enabled: true, prices: { input: 2.5, output: 3 } })
-      expect((await switchAgent('hr-docs', { prices: { input: 2.5, output: 3 } })).status).toBe(200)
-      expect(await list()).toMatchObject([{ id: 'hr-docs', enabled: true, prices: { input: 2.5, output: 3 } }])
-      expect((await events()).map((event) => event.changes)).toEqual([
-        { prices: { from: null, to: { input: 2.5, output: 3, cacheRead: null } } },
-      ])
+      const prices = { input: 2.5, output: 3, cacheRead: 0.5 }
+      const response = await switchAgent('hr-docs', { prices })
+      expect(await response.json()).toMatchObject({ enabled: true, prices })
+      expect((await switchAgent('hr-docs', { prices })).status).toBe(200)
+      expect(await list()).toMatchObject([{ id: 'hr-docs', enabled: true, prices }])
+      expect((await events()).map((event) => event.changes)).toEqual([{ prices: { from: null, to: prices } }])
       // The ledger prices a turn from this row.
-      await recordAgentUsage(harness.db, userId, 'hr-docs', { inputTokens: 1000, outputTokens: 100, totalTokens: 1100 })
+      await recordAgentUsage(harness.db, userId, 'hr-docs', {
+        inputTokens: 200,
+        cacheReadTokens: 800,
+        outputTokens: 100,
+        totalTokens: 1100,
+      })
       const [usage] = await harness.db.select().from(inferenceUsage).where(eq(inferenceUsage.model, 'hr-docs'))
-      expect(usage.costNanoUsd).toBe(2_800_000n)
+      expect(usage.costNanoUsd).toBe(1_200_000n)
     })
 
     it('changes the switch and the price in one request, with one event holding both', async () => {
@@ -136,7 +140,7 @@ describe('deployment agent switches', () => {
       await switchAgent('legal', { prices: { input: 1, output: 2 } })
       expect((await list()).map(({ id, prices }) => [id, prices])).toEqual([
         ['hr-docs', null],
-        ['legal', { input: 1, output: 2 }],
+        ['legal', { input: 1, output: 2, cacheRead: null }],
       ])
     })
 
@@ -144,12 +148,12 @@ describe('deployment agent switches', () => {
       expect(await list()).toMatchObject([{ id: 'hr-docs', prices: null }])
     })
 
-    it('refuses an empty body, half a price, a cache price and a bad price', async () => {
+    it('refuses an empty body, half a price and a bad price', async () => {
       for (const body of [
         {},
         { prices: { input: 1 } },
         { prices: { output: 1 } },
-        { prices: { input: 1, output: 1, cacheRead: 1 } },
+        { prices: { input: 1, output: 1, cacheRead: -1 } },
         { prices: { input: -1, output: 1 } },
         { prices: { input: 1, output: maxOrgModelPriceUsdPerMTok + 1 } },
         { prices: { input: 0.0004, output: 1 } },

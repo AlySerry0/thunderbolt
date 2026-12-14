@@ -17,7 +17,7 @@ const hr: OrgDeploymentAgent = {
   description: null,
   enabled: true,
   allowedByEnv: true,
-  prices: { input: 2, output: 8 },
+  prices: { input: 2, output: 8, cacheRead: null },
 }
 const legal: OrgDeploymentAgent = { ...hr, id: 'legal', name: 'Legal', enabled: false, prices: null }
 
@@ -62,12 +62,13 @@ describe('usePipelinePricesState', () => {
   it('keeps what is typed when the pipeline it was given changes underneath', () => {
     const { result, rerender } = renderDialog()
     act(() => result.current.setFields(typed('2', '9')))
-    rerender({ pipeline: { ...hr, prices: { input: 2, output: 10 } } })
+    rerender({ pipeline: { ...hr, prices: { input: 2, output: 10, cacheRead: null } } })
     expect(result.current.fields).toEqual(typed('2', '9'))
   })
 
   it.each([
     ['one price alone', typed('1', '')],
+    ['a negative cache price', { ...typed('1', '2'), cacheRead: '-1' }],
     ['a mistyped price', typed('1,5', '6')],
     ['both prices emptied', typed('', '')],
   ])('blocks saving %s', (_name, fields) => {
@@ -82,18 +83,18 @@ describe('usePipelinePricesState', () => {
     const { harness, result, saves } = renderDialog()
     // The screen opens the dialog from a loaded list, so let the first list read land before saving.
     await flush()
-    act(() => result.current.setFields(typed('2', '9')))
+    act(() => result.current.setFields({ ...typed('2', '8'), cacheRead: '0.1' }))
     await act(async () => result.current.save())
     await flush()
 
     const patches = harness.requests.filter((request) => request.method === 'PATCH')
     expect(patches).toMatchObject([
-      { path: 'admin/deployment-agents/hr-docs', body: { prices: { input: 2, output: 9 } } },
+      { path: 'admin/deployment-agents/hr-docs', body: { prices: { input: 2, output: 8, cacheRead: 0.1 } } },
     ])
     expect(patches[0].body).not.toHaveProperty('enabled')
     expect(saves()).toBe(1)
     const cached = harness.queryClient.getQueryData<OrgDeploymentAgent[]>(adminQueryKeys.orgDeploymentAgents)!
-    expect(cached.find((item) => item.id === 'hr-docs')?.prices).toEqual({ input: 2, output: 9 })
+    expect(cached.find((item) => item.id === 'hr-docs')?.prices).toEqual({ input: 2, output: 8, cacheRead: 0.1 })
     expect(cached.find((item) => item.id === 'legal')).toEqual(legal)
   })
 
@@ -119,6 +120,6 @@ describe('usePipelinePricesState', () => {
 
     expect(saves()).toBe(1)
     const cached = harness.queryClient.getQueryData<OrgDeploymentAgent[]>(adminQueryKeys.orgDeploymentAgents)!
-    expect(cached.find((item) => item.id === 'hr-docs')?.prices).toEqual({ input: 1, output: 3 })
+    expect(cached.find((item) => item.id === 'hr-docs')?.prices).toEqual({ input: 1, output: 3, cacheRead: null })
   })
 })

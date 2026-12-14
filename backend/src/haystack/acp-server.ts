@@ -132,10 +132,10 @@ const temporaryFileResponseSchema = z.object({
   file_id: z.string().min(1),
 })
 
-/** Map the usage of a closing frame to the ACP `usage` of a prompt result. */
+/** Deepset includes cache reads in input. ACP reports them separately. */
 const toAcpUsage = (usage: DeepsetUsage | undefined): PromptResponse['usage'] =>
   usage && {
-    inputTokens: usage.input_tokens,
+    inputTokens: Math.max(0, usage.input_tokens - (usage.input_tokens_details?.cached_tokens ?? 0)),
     outputTokens: usage.output_tokens,
     totalTokens: usage.total_tokens,
     cachedReadTokens: usage.input_tokens_details?.cached_tokens,

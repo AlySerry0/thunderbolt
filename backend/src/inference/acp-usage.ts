@@ -5,10 +5,17 @@
 import { maxPostgresInteger } from '@/db/limits'
 import { z } from 'zod'
 
-/** The token counts of one agent turn. Cache and reasoning counts are not kept. */
-export type AgentUsage = Readonly<{ inputTokens: number; outputTokens: number; totalTokens: number }>
+/** ACP reports input separately from cache reads and writes. */
+export type AgentUsage = Readonly<{
+  inputTokens: number
+  outputTokens: number
+  cacheReadTokens?: number
+  cacheWriteTokens?: number
+  totalTokens: number
+}>
 
 const tokenCount = z.number().int().min(0).max(maxPostgresInteger)
+const cacheCount = tokenCount.nullish().transform((count) => count ?? undefined)
 
 // The only place that knows the ACP `usage` shape. The field is unstable upstream (a draft renames it
 // `token_usage`), so a change lands here and nowhere else.
@@ -21,7 +28,13 @@ const turnResult = z.object({
   error: z.never().optional(),
   result: z.object({
     stopReason: z.string(),
-    usage: z.object({ inputTokens: tokenCount, outputTokens: tokenCount, totalTokens: tokenCount.optional() }),
+    usage: z.object({
+      inputTokens: tokenCount,
+      outputTokens: tokenCount,
+      cachedReadTokens: cacheCount,
+      cachedWriteTokens: cacheCount,
+      totalTokens: tokenCount.optional(),
+    }),
   }),
 })
 
@@ -54,8 +67,18 @@ export const observeAgentUsage = (frame: AgentFrame): AgentUsage | null => {
     if (!parsed.success) {
       return null
     }
-    const { inputTokens, outputTokens, totalTokens = inputTokens + outputTokens } = parsed.data.result.usage
-    return totalTokens > maxPostgresInteger ? null : { inputTokens, outputTokens, totalTokens }
+    const {
+      inputTokens,
+      outputTokens,
+      cachedReadTokens: cacheReadTokens,
+      cachedWriteTokens: cacheWriteTokens,
+      totalTokens,
+    } = parsed.data.result.usage
+    const sum = inputTokens + outputTokens + (cacheReadTokens ?? 0) + (cacheWriteTokens ?? 0)
+    if (sum > maxPostgresInteger) {
+      return null
+    }
+    return { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, totalTokens: totalTokens ?? sum }
   } catch {
     return null
   }

@@ -54,7 +54,7 @@ then on the environment variable is no longer read. Change their key or URL here
 remove them: a removed one is never imported again, and **New Connection** → **Add back** restores it
 with its models once you enter a key. The Haystack connection also has a **Pipelines** section, which turns each
 Haystack pipeline agent on or off and shows its price, or a dash when it has none. **Edit prices** opens a
-dialog for the input and output price in USD per 1M tokens, under the same rules as an agent's
+dialog for input, output and optional cache read prices in USD per 1M tokens, under the same rules as an agent's
 [prices](#agents). See
 [Configuration](../self-hosting/configuration.md#models-and-inference).
 
@@ -98,10 +98,10 @@ it isn't an ACP agent, or if it asks for a sign-in. Agents behind a sign-in aren
   servers. Both get the instructions and knowledge of the member's project when the chat is in one.
 - **Groups with access.** Only members of the groups you pick see the agent. Local groups and groups
   from your identity provider both work.
-- **Prices.** An optional input and output price, in USD per 1M tokens, to put a cost on what the agent
-  uses. Enter plain numbers from 0 to 1,000,000, with a period for decimals. Fill in both or neither.
-  Once an agent has a price you can change it but not empty it: enter 0 in both to make the agent
-  free. Agents have no cache read price.
+- **Prices.** To track cost, enter input and output prices in USD per 1M tokens. Use numbers from 0
+  to 1,000,000 with up to three decimal places. Cache reads use the input price unless you set a
+  **Cache read price**. Cache writes always use the input price. You can leave all prices blank when
+  you register an agent. To make a priced agent free, set input and output to 0 and clear the cache read price.
 - **Capabilities.** What the agent reported when it was checked: its modes, its models, and whether it
   accepts images or audio. **Check again** reads them once more.
 

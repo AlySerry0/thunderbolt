@@ -4,6 +4,7 @@
 
 import type { Timestamp } from './admin-api'
 import { customAgentTypes } from './acp-types'
+import type { OrgModelPrices, OrgModelPricesInput } from './org-models'
 import type { OrgResourceOrigin } from './org-resources'
 
 /** A sealed agent runs as shipped; an extensible one also takes the member's own enabled skills. */
@@ -55,12 +56,6 @@ export type MemberOrgAgent = {
   origin: OrgResourceOrigin
 }
 
-/**
- * What an agent or pipeline costs, in USD per 1M tokens, each from 0 up to `maxOrgModelPriceUsdPerMTok`. The
- * admin sends both together; to zero a price it sends 0 for each. The member's app never sees it.
- */
-export type OrgAgentPrices = { input: number; output: number }
-
 /** What a deployment (Haystack pipeline) agent stores in `org_agent.config`. */
 export type OrgDeploymentAgentConfig = {
   pipelineName: string
@@ -79,13 +74,13 @@ export type OrgDeploymentAgent = {
   enabled: boolean
   allowedByEnv: boolean
   /** Null while no price is set. */
-  prices: OrgAgentPrices | null
+  prices: OrgModelPrices | null
 }
 
 export type OrgDeploymentAgentsResponse = { items: OrgDeploymentAgent[] }
 
 /** At least one key. */
-export type UpdateOrgDeploymentAgentBody = { enabled?: boolean; prices?: OrgAgentPrices }
+export type UpdateOrgDeploymentAgentBody = { enabled?: boolean; prices?: OrgModelPricesInput }
 
 // Admin API, `/v1/admin/org-agents`
 
@@ -112,7 +107,7 @@ export type AdminOrgAgent = {
   capabilitiesProbedAt: Timestamp | null
   grants: OrgAgentGrant[]
   /** Null while no price is set. */
-  prices: OrgAgentPrices | null
+  prices: OrgModelPrices | null
   createdAt: Timestamp
   updatedAt: Timestamp
 }
@@ -124,7 +119,7 @@ export type CreateOrgAgentBody = {
   url: string
   category: OrgAgentCategory
   grants: OrgAgentGrantTarget[]
-  prices?: OrgAgentPrices
+  prices?: OrgModelPricesInput
 }
 
 /**

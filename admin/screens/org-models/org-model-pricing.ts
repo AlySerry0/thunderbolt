@@ -2,7 +2,6 @@
  * All rights reserved. See admin/LICENSE.
  * Enterprise support and licensing: contact info@thunderbolt.io. */
 
-import type { OrgAgentPrices } from '@shared/org-agents'
 import {
   isExactPrice,
   maxOrgModelPriceUsdPerMTok,
@@ -109,9 +108,10 @@ export const samePrices = (a: PriceFields, b: PriceFields) => {
 }
 
 /**
- * What a model's price fields mean for a save. `stored` is the price row the fields opened with, or
- * null when there is none. Prices are sent when there is no row, or when a rate changed, so a save
- * never reprices what the admin left alone. `isInvalid` is a price that must be sent but can't be.
+ * `stored` holds the prices the form opened with, or null when a model has no price row.
+ * Unpriced agents and pipelines pass empty fields so leaving them blank sends nothing.
+ * `isInvalid` means a price must be sent but the fields cannot be saved. Clearing a stored
+ * input or output price is invalid. Enter 0 to make it free.
  */
 export const priceChange = (fields: PriceFields, stored: PriceFields | null) => {
   if (stored && samePrices(fields, stored)) {
@@ -119,15 +119,4 @@ export const priceChange = (fields: PriceFields, stored: PriceFields | null) => 
   }
   const prices = parsePriceFields(fields)
   return { prices: prices ?? undefined, isInvalid: prices === null }
-}
-
-/**
- * What an agent's or pipeline's price fields mean for a save: input and output only, as the API refuses
- * a cache price. `opened` is what the fields opened with, empty when there is no price. Nothing is sent
- * while the fields match it, so both empty is no price; once they differ both must be valid, which also
- * makes emptying a stored price invalid (typing 0 makes it free).
- */
-export const agentPriceChange = (fields: PriceFields, opened: PriceFields) => {
-  const { prices, isInvalid } = priceChange(fields, opened)
-  return { prices: prices && ({ input: prices.input, output: prices.output } satisfies OrgAgentPrices), isInvalid }
 }

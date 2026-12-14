@@ -5,8 +5,13 @@
 import type { QueryableDatabase } from '@/db/client'
 import { inferencePrices, orgAgent } from '@/db/schema'
 import { agentUsageProvider } from '@/inference/usage-ledger'
-import type { OrgAgentPrices } from '@shared/org-agents'
-import { isExactPrice, nanoToUsdPerMTok, type OrgModelPricesInput, usdPerMTokToNano } from '@shared/org-models'
+import {
+  isExactPrice,
+  nanoToUsdPerMTok,
+  type OrgModelPrices,
+  type OrgModelPricesInput,
+  usdPerMTokToNano,
+} from '@shared/org-models'
 import { and, eq } from 'drizzle-orm'
 import { orgInvalidRequest } from './resource-secrets'
 
@@ -17,7 +22,7 @@ import { orgInvalidRequest } from './resource-secrets'
 
 export type PriceTarget = { provider: string; model: string }
 
-export type OrgModelPriceView = { input: number; output: number; cacheRead: number | null }
+export type OrgModelPriceView = OrgModelPrices
 
 /** A price change as the Audit Log shows it. */
 export type PriceChange = { from: OrgModelPriceView | null; to: OrgModelPriceView | null }
@@ -110,6 +115,7 @@ export const selectAgentsWithPrices = (database: QueryableDatabase) =>
       agent: orgAgent,
       priceInput: inferencePrices.inputNanoUsdPerToken,
       priceOutput: inferencePrices.outputNanoUsdPerToken,
+      priceCacheRead: inferencePrices.cacheReadNanoUsdPerToken,
     })
     .from(orgAgent)
     .leftJoin(
@@ -121,5 +127,5 @@ export const selectAgentsWithPrices = (database: QueryableDatabase) =>
 export type AgentWithPricesRow = Awaited<ReturnType<typeof selectAgentsWithPrices>>[number]
 
 /** The joined price columns of an agent as USD per 1M tokens, or null when the agent has no price row. */
-export const toAgentPrices = (input: bigint | null, output: bigint | null): OrgAgentPrices | null =>
-  input === null || output === null ? null : { input: nanoToUsdPerMTok(input), output: nanoToUsdPerMTok(output) }
+export const toAgentPrices = ({ priceInput, priceOutput, priceCacheRead }: AgentWithPricesRow): OrgModelPrices | null =>
+  toPriceView(priceInput, priceOutput, priceCacheRead)

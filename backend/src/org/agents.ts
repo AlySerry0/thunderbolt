@@ -12,9 +12,9 @@ import type {
   OrgAgentCapabilities,
   OrgAgentGrantTarget,
   OrgAgentGrant,
-  OrgAgentPrices,
   UpdateOrgAgentBody,
 } from '@shared/org-agents'
+import type { OrgModelPrices, OrgModelPricesInput } from '@shared/org-models'
 import { APIError } from 'better-auth'
 import { haystackPipelineUrl } from '@/haystack/provider'
 import { and, asc, eq, inArray, isNull, or } from 'drizzle-orm'
@@ -51,7 +51,7 @@ export type OrgAgentView = {
   capabilities: OrgAgentCapabilities | null
   capabilitiesProbedAt: Date | null
   grants: OrgAgentGrant[]
-  prices: OrgAgentPrices | null
+  prices: OrgModelPrices | null
   createdAt: Date
   updatedAt: Date
 }
@@ -78,7 +78,7 @@ const findAdminAgent = async (database: QueryableDatabase, id: string, { lock = 
   return row
 }
 
-const toView = (row: OrgAgentRow, grants: OrgAgentGrant[], prices: OrgAgentPrices | null): OrgAgentView => ({
+const toView = (row: OrgAgentRow, grants: OrgAgentGrant[], prices: OrgModelPrices | null): OrgAgentView => ({
   id: row.id,
   name: row.name,
   description: row.description,
@@ -103,9 +103,7 @@ export const listAdminAgents = async (database: QueryableDatabase): Promise<OrgA
     database,
     rows.map(({ agent }) => agent.id),
   )
-  return rows.map(({ agent, priceInput, priceOutput }) =>
-    toView(agent, grants.get(agent.id)!, toAgentPrices(priceInput, priceOutput)),
-  )
+  return rows.map((row) => toView(row.agent, grants.get(row.agent.id)!, toAgentPrices(row)))
 }
 
 /** One live admin agent with its grants, or a 404 `ORG_AGENT_NOT_FOUND`. */
@@ -115,7 +113,7 @@ export const getAdminAgent = async (database: QueryableDatabase, id: string): Pr
     throw agentNotFound()
   }
   const grants = await listAgentGrants(database, [id])
-  return toView(row.agent, grants.get(id)!, toAgentPrices(row.priceInput, row.priceOutput))
+  return toView(row.agent, grants.get(id)!, toAgentPrices(row))
 }
 
 const validateAgentUrl = (raw: string) => validateOrgUrl(raw, { schemes: ['wss'] })
@@ -236,7 +234,7 @@ const writeAgentUpdate = async (
     snapshot = null,
     grants,
     prices,
-  }: { snapshot?: Snapshot | null; grants?: GrantChanges; prices?: OrgAgentPrices } = {},
+  }: { snapshot?: Snapshot | null; grants?: GrantChanges; prices?: OrgModelPricesInput } = {},
 ) => {
   await database.transaction(async (tx) => {
     const row = await findAdminAgent(tx, id, { lock: true })

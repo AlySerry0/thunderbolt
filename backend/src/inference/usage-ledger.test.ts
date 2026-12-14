@@ -717,30 +717,43 @@ describe('inference usage ledger', () => {
       expect(await agentRows(userId)).toHaveLength(2)
     })
 
-    it('prices only input and output when cached tokens exceed the input', async () => {
-      const userId = 'agent-cached-user'
-      await insertUser(database, userId)
-      await database
-        .insert(inferencePrices)
-        .values({ provider: 'agent', model: agentId, inputNanoUsdPerToken: 2_500n, outputNanoUsdPerToken: 3_000n })
-      // Cache counts are dropped by the observer, so the recorder never sees them; this is the shape it passes.
-      const usage = observeAgentUsage(
-        JSON.stringify({
-          jsonrpc: '2.0',
-          id: 1,
-          result: {
-            stopReason: 'end_turn',
-            usage: { inputTokens: 100, outputTokens: 10, totalTokens: 150, cachedReadTokens: 500 },
-          },
-        }),
-      )
+    it.each([
+      ['no cache rate', null, 2_500n],
+      ['a discount', 250n, 250n],
+      ['free reads', 0n, 0n],
+    ] as const)(
+      'bills agent cache reads with %s and writes as input',
+      async (_label, cacheReadNanoUsdPerToken, readRate) => {
+        const userId = 'agent-cached-user'
+        await insertUser(database, userId)
+        await database.insert(inferencePrices).values({
+          provider: 'agent',
+          model: agentId,
+          inputNanoUsdPerToken: 2_500n,
+          outputNanoUsdPerToken: 3_000n,
+          cacheReadNanoUsdPerToken,
+        })
+        const reads = maxPostgresInteger - 130
+        const usage = observeAgentUsage(
+          JSON.stringify({
+            jsonrpc: '2.0',
+            id: 1,
+            result: {
+              stopReason: 'end_turn',
+              usage: { inputTokens: 100, outputTokens: 10, cachedReadTokens: reads, cachedWriteTokens: 20 },
+            },
+          }),
+        )
 
-      await recordAgentUsage(database, userId, agentId, usage!)
+        await recordAgentUsage(database, userId, agentId, usage!)
 
-      const [row] = await agentRows(userId)
-      expect(row.totalTokens).toBe(150)
-      expect(row.costNanoUsd).toBe(100n * 2_500n + 10n * 3_000n)
-    })
+        const [row] = await agentRows(userId)
+        expect(row.promptTokens).toBe(maxPostgresInteger - 10)
+        expect(row.completionTokens).toBe(10)
+        expect(row.totalTokens).toBe(maxPostgresInteger)
+        expect(row.costNanoUsd).toBe(120n * 2_500n + BigInt(reads) * readRate + 10n * 3_000n)
+      },
+    )
 
     it('leaves a user limit unchanged, while a managed row still counts', async () => {
       const userId = 'agent-limit-user'

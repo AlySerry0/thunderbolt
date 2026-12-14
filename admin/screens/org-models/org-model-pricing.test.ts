@@ -4,7 +4,6 @@
 
 import { describe, expect, it } from 'bun:test'
 import {
-  agentPriceChange,
   emptyPriceFields,
   hasTooManyDecimals,
   parsePriceFields,
@@ -112,8 +111,12 @@ describe('typed prices', () => {
     const stored = priceFieldsOf({ input: 2, output: 8, cacheRead: null })
     expect(priceChange(typed('2.000', '8'), stored)).toEqual({ prices: undefined, isInvalid: false })
     expect(priceChange(typed('2.0004', '8'), stored)).toEqual({ prices: undefined, isInvalid: true })
-    expect(agentPriceChange(typed('0.0004', '8'), emptyPriceFields)).toEqual({ prices: undefined, isInvalid: true })
-    expect(agentPriceChange(typed('0.001', '8'), emptyPriceFields).prices).toEqual({ input: 0.001, output: 8 })
+    expect(priceChange(typed('0.0004', '8'), emptyPriceFields)).toEqual({ prices: undefined, isInvalid: true })
+    expect(priceChange(typed('0.001', '8'), emptyPriceFields).prices).toEqual({
+      input: 0.001,
+      output: 8,
+      cacheRead: null,
+    })
   })
 
   it('refuses a long malformed entry without stalling', () => {
@@ -149,23 +152,30 @@ describe('agent pricing', () => {
     expect(priceFieldsOf({ input: 2, output: 8 })).toEqual({ input: '2', output: '8', cacheRead: '' })
   })
 
-  it('sends nothing while both fields are as they opened, empty included', () => {
-    expect(agentPriceChange(emptyPriceFields, emptyPriceFields)).toEqual({ prices: undefined, isInvalid: false })
+  it('sends nothing while the fields are as they opened, empty included', () => {
+    expect(priceChange(emptyPriceFields, emptyPriceFields)).toEqual({ prices: undefined, isInvalid: false })
     const opened = priceFieldsOf({ input: 2, output: 8 })
-    expect(agentPriceChange(opened, opened)).toEqual({ prices: undefined, isInvalid: false })
+    expect(priceChange(opened, opened)).toEqual({ prices: undefined, isInvalid: false })
   })
 
-  it('sends input and output only, never a cache read', () => {
-    const filled = { input: '1.5', output: '6', cacheRead: '' }
-    expect(agentPriceChange(filled, emptyPriceFields)).toEqual({ prices: { input: 1.5, output: 6 }, isInvalid: false })
-    expect(agentPriceChange({ input: '0', output: '0', cacheRead: '' }, filled).prices).toEqual({ input: 0, output: 0 })
+  it('sends a cache read price and clears it when blank', () => {
+    const filled = { input: '1.5', output: '6', cacheRead: '0.15' }
+    expect(priceChange(filled, emptyPriceFields)).toEqual({
+      prices: { input: 1.5, output: 6, cacheRead: 0.15 },
+      isInvalid: false,
+    })
+    expect(priceChange({ input: '0', output: '0', cacheRead: '' }, filled).prices).toEqual({
+      input: 0,
+      output: 0,
+      cacheRead: null,
+    })
   })
 
   it('is invalid for one field, a bad value, or emptying a stored price', () => {
     const opened = priceFieldsOf({ input: 2, output: 8 })
-    expect(agentPriceChange({ input: '1', output: '', cacheRead: '' }, emptyPriceFields).isInvalid).toBe(true)
-    expect(agentPriceChange({ input: '-1', output: '1', cacheRead: '' }, emptyPriceFields).isInvalid).toBe(true)
-    expect(agentPriceChange({ input: 'x', output: '1', cacheRead: '' }, emptyPriceFields).isInvalid).toBe(true)
-    expect(agentPriceChange(emptyPriceFields, opened)).toEqual({ prices: undefined, isInvalid: true })
+    expect(priceChange({ input: '1', output: '', cacheRead: '' }, emptyPriceFields).isInvalid).toBe(true)
+    expect(priceChange({ input: '-1', output: '1', cacheRead: '' }, emptyPriceFields).isInvalid).toBe(true)
+    expect(priceChange({ input: 'x', output: '1', cacheRead: '' }, emptyPriceFields).isInvalid).toBe(true)
+    expect(priceChange(emptyPriceFields, opened)).toEqual({ prices: undefined, isInvalid: true })
   })
 })

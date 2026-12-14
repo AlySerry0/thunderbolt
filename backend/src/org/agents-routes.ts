@@ -6,7 +6,6 @@ import type { Auth } from '@/auth/auth'
 import type { db as DbType } from '@/db/client'
 import { createAdminRoutes } from '@/identity/admin-macro'
 import { orgAgentCategories } from '@shared/org-agents'
-import { maxOrgModelPriceUsdPerMTok } from '@shared/org-models'
 import { t } from 'elysia'
 import { loadMemberGroups } from './access'
 import {
@@ -23,6 +22,7 @@ import {
   listMemberAgentAccess,
   listOpenAgentAccess,
 } from './grants'
+import { orgPricesSchema } from './models-routes'
 
 const id = t.String({ maxLength: 255 })
 const agentParams = t.Object({ agentId: id })
@@ -33,16 +33,7 @@ const grantTargetSchema = t.Union([
   t.Object({ identityConnectionId: id, scimGroupId: id }, { additionalProperties: false }),
 ])
 
-const price = t.Number({ minimum: 0, maximum: maxOrgModelPriceUsdPerMTok })
-
-/**
- * USD per 1M tokens, both together. An agent's turn bills no cache tokens, so a cache price is refused: the
- * route's body normalizer would drop an unknown key without an error, so the key is declared and made unsendable.
- */
-export const orgAgentPricesSchema = t.Object(
-  { input: price, output: price, cacheRead: t.Optional(t.Never()) },
-  { additionalProperties: false },
-)
+export { orgPricesSchema as orgAgentPricesSchema }
 
 const agentFields = {
   description: t.String({ maxLength: 2000 }),
@@ -65,7 +56,7 @@ export const createOrgAgentSchema = t.Object(
     url: agentFields.url,
     category: agentFields.category,
     grants: agentFields.grants,
-    prices: t.Optional(orgAgentPricesSchema),
+    prices: t.Optional(orgPricesSchema),
   },
   { additionalProperties: false },
 )
@@ -80,7 +71,7 @@ export const updateOrgAgentSchema = t.Object(
     addedGroups: t.Optional(agentFields.grants),
     removedGroups: t.Optional(agentFields.grants),
     enabled: t.Optional(t.Boolean()),
-    prices: t.Optional(orgAgentPricesSchema),
+    prices: t.Optional(orgPricesSchema),
   },
   { additionalProperties: false, minProperties: 1 },
 )

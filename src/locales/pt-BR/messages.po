@@ -4487,8 +4487,16 @@ msgstr "Insira uma chave de API para testar a conexão antes de salvar."
 #~ msgstr ""
 
 #: admin/screens/agents/agent-price-fields.tsx
-msgid "Enter both prices as plain numbers from 0 to {max}, with a period for decimals. Enter 0 for a free agent."
+#~ msgid "Enter both prices as plain numbers from 0 to {max}, with a period for decimals. Enter 0 for a free agent."
+#~ msgstr ""
+
+#: admin/screens/agents/agent-price-fields.tsx
+msgid "Enter input and output prices, and optionally a cache read price, as numbers from 0 to {max} with a period for decimals. Enter 0 to make a price free."
 msgstr ""
+
+#: admin/screens/agents/agent-price-fields.tsx
+#~ msgid "Enter input and output prices. Use numbers from 0 to {max}, with a period for decimals."
+#~ msgstr ""
 
 #: src/components/sync-setup/recovery-key-entry-step.tsx
 msgid "Enter recovery phrase"
@@ -5388,6 +5396,10 @@ msgid "Input"
 msgstr "Entrada"
 
 #: admin/screens/org-connections/org-pipeline-prices.tsx
+msgid "Input {input} · Output {output} · Cache read {cacheRead} USD per 1M tokens"
+msgstr ""
+
+#: admin/screens/org-connections/org-pipeline-prices.tsx
 msgid "Input {input} · Output {output} USD per 1M tokens"
 msgstr ""
 
@@ -5817,6 +5829,10 @@ msgstr ""
 #: src/components/logout-modal.tsx
 msgid "Leave data on device"
 msgstr "Deixar os dados no dispositivo"
+
+#: admin/screens/agents/agent-price-fields.tsx
+msgid "Leave this blank to bill cache reads at the input price."
+msgstr ""
 
 #: admin/components/resource-page-dialogs.tsx
 #: admin/screens/identity-providers/connection-editor.tsx

@@ -259,6 +259,15 @@ describe('HaystackAcpServer', () => {
       expect(warn).not.toHaveBeenCalled()
     })
 
+    it.each([
+      [3000, 725],
+      [4000, 0],
+    ])('separates %i cached tokens from input', async (cached, inputTokens) => {
+      const usage = { ...completedUsage, input_tokens_details: { cached_tokens: cached } }
+      const { result } = await promptResult([completedDeltaFrame(usage), '[DONE]'])
+      expect(result.usage).toEqual({ inputTokens, outputTokens: 29, totalTokens: 3754, cachedReadTokens: cached })
+    })
+
     it('keeps the text of a frame that carries usage too', async () => {
       const { result, sent } = await promptResult([completedDeltaFrame(completedUsage, 'tail'), '[DONE]'])
       expect(sessionUpdates(sent).map((u) => u.update.content.text)).toEqual(['tail'])
@@ -295,6 +304,13 @@ describe('HaystackAcpServer', () => {
         expect(result).toEqual({ stopReason: 'end_turn' })
         expect(warn.mock.calls).toEqual([[noUsageWarning]])
       }
+    })
+
+    it('omits usage and warns when cache reads exceed the ledger limit', async () => {
+      const usage = { ...completedUsage, input_tokens_details: { cached_tokens: maxPostgresInteger + 1 } }
+      const { result } = await promptResult([completedDeltaFrame(usage), '[DONE]'])
+      expect(result).toEqual({ stopReason: 'end_turn' })
+      expect(warn.mock.calls).toEqual([[noUsageWarning]])
     })
 
     it('does not meter a turn cancelled after the closing frame was read, and does not warn', async () => {

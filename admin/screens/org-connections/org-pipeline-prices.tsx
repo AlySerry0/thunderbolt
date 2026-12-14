@@ -79,10 +79,15 @@ export const OrgPipelinePrices = ({ pipeline }: { pipeline: OrgDeploymentAgent }
   const idPrefix = useId()
   const input = pipeline.prices ? formatters.number(pipeline.prices.input) : ''
   const output = pipeline.prices ? formatters.number(pipeline.prices.output) : ''
+  const cacheRead = pipeline.prices?.cacheRead == null ? null : formatters.number(pipeline.prices.cacheRead)
   return (
     <div className="flex items-center justify-between gap-4">
       <p className="min-w-0 text-[length:var(--font-size-sm)] text-muted-foreground">
-        {pipeline.prices ? (
+        {cacheRead !== null ? (
+          <Trans>
+            Input {input} · Output {output} · Cache read {cacheRead} USD per 1M tokens
+          </Trans>
+        ) : pipeline.prices ? (
           <Trans>
             Input {input} · Output {output} USD per 1M tokens
           </Trans>
