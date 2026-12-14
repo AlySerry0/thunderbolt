@@ -5,6 +5,7 @@
 import { expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { parseEnv } from 'node:util'
+import { haystackPipelinesEnvSchema } from '../../../backend/src/haystack/types'
 import acme from './keycloak/realms/acme.json'
 import ops from './keycloak/realms/tbdemo-ops.json'
 
@@ -68,4 +69,80 @@ test('only ACME sends SCIM events', () => {
   expect(ops.users.map((user) => user.email)).toEqual(['ops@tbdemo.example'])
   expect(ops.eventsListeners).not.toContain('keycloak-scim-outbound')
   expect(acme.eventsListeners).toContain('keycloak-scim-outbound')
+})
+
+type Resource = {
+  name: string
+  plan?: string
+  runtime?: string
+  envVars: { key?: string; value?: string; fromGroup?: string }[]
+}
+
+const source = readFileSync(`${import.meta.dir}/../../../render.yaml`, 'utf8')
+const { services, databases, envVarGroups } = Bun.YAML.parse(source) as {
+  services: Resource[]
+  databases: { name: string; plan: string }[]
+  envVarGroups: Resource[]
+}
+const byName = Object.fromEntries(services.map((service) => [service.name, service]))
+
+test('the demo deploys manually from the prototype branch', () => {
+  expect(source).not.toContain('thunderbolt-api')
+  expect(source).not.toContain('OIDC_ISSUER')
+  for (const resource of [...services, ...databases, ...envVarGroups]) expect(resource.name).toStartWith('tbdemo-')
+  for (const service of services) {
+    expect(service).toMatchObject({
+      branch: 'ital0/feat-haystack-acp-usage',
+      autoDeployTrigger: 'off',
+      repo: 'https://github.com/thunderbird/thunderbolt',
+    })
+  }
+  expect(Object.fromEntries(services.map(({ name, plan, runtime }) => [name, plan ?? runtime]))).toEqual({
+    'tbdemo-api': '0.5c-512mb',
+    'tbdemo-admin': 'free',
+    'tbdemo-fakes': 'free',
+    'tbdemo-agent': 'free',
+    'tbdemo-idp': '1c-2g',
+    'tbdemo-web': 'static',
+  })
+  expect(databases).toMatchObject([{ name: 'tbdemo-db', plan: 'free' }])
+  expect(databases[0]).not.toHaveProperty('ipAllowList')
+})
+
+test('only the backend services receive the proxy setting and backend secrets', () => {
+  const backend = envVarGroups.find(({ name }) => name === 'tbdemo-backend')
+  expect(backend?.envVars).toContainEqual({ key: 'TRUSTED_PROXY', value: 'cloudflare' })
+  for (const { name, envVars } of services) {
+    const groups = envVars.flatMap(({ fromGroup }) => fromGroup ?? []).sort()
+    if (name === 'tbdemo-api' || name === 'tbdemo-admin') {
+      expect(groups).toEqual(['tbdemo-backend', 'tbdemo-oidc-client'])
+    } else {
+      expect(groups).toEqual(name === 'tbdemo-idp' ? ['tbdemo-oidc-client'] : [])
+    }
+  }
+})
+
+test('Keycloak receives every realm placeholder at import', () => {
+  const client = envVarGroups.find(({ name }) => name === 'tbdemo-oidc-client')
+  const keys = [...byName['tbdemo-idp'].envVars, ...(client?.envVars ?? [])].map(({ key }) => key)
+  for (const [, key] of JSON.stringify([ops, acme]).matchAll(/\$\{([A-Z_]+)\}/g)) expect(keys).toContain(key)
+})
+
+test('the agent alone receives its key and path secret', () => {
+  for (const key of ['ANTHROPIC_API_KEY', 'AGENT_PATH_SECRET']) {
+    expect(byName['tbdemo-agent'].envVars).toContainEqual({ key, sync: false })
+    const owners = [...services, ...envVarGroups].filter(({ envVars }) => envVars.some((entry) => entry.key === key))
+    expect(owners.map(({ name }) => name)).toEqual(['tbdemo-agent'])
+  }
+})
+
+test('the app uses the demo API and the API exposes the ACME pipeline', () => {
+  expect(byName['tbdemo-web'].envVars).toContainEqual({ key: 'VITE_THUNDERBOLT_CLOUD_SERVICE_URL', sync: false })
+  const api = byName['tbdemo-api'].envVars
+  expect(api).toContainEqual({ key: 'WEB_CONCURRENCY', value: '1' })
+  expect(api).toContainEqual({ key: 'DISABLE_BUILT_IN_AGENT', value: 'true' })
+  const pipelines = api.find(({ key }) => key === 'HAYSTACK_PIPELINES')
+  expect(haystackPipelinesEnvSchema.parse(JSON.parse(pipelines?.value ?? 'null'))).toMatchObject([
+    { id: 'acme-policies', name: 'ACME Policy Search', pipelineName: 'policy-rag' },
+  ])
 })
