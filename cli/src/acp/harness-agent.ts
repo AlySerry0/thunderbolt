@@ -28,7 +28,6 @@ import { PROTOCOL_VERSION, RequestError } from '@agentclientprotocol/sdk'
 import type {
   Agent,
   AgentSideConnection,
-  SessionConfigOption,
   SetSessionConfigOptionRequest,
   SetSessionConfigOptionResponse,
   AuthenticateResponse,
@@ -48,6 +47,7 @@ import type {
 } from '@agentclientprotocol/sdk'
 import { toError } from '@earendil-works/pi-agent-core'
 import type { Session as PiSession, ToolCallResult } from '@earendil-works/pi-agent-core'
+import { isToolCallEventType } from '@earendil-works/pi-coding-agent'
 import { isReadOnlyAgentTool, resolveToolPermission } from '../../../shared/agent-tool-permissions.ts'
 import { readWireSkills, skillsCapabilityMeta, type SkillDefinition } from '../../../shared/agent-core/skills.ts'
 import { cliVersion } from '../cli.ts'
@@ -81,6 +81,7 @@ export type BuildServeHarness = (
 type Session = {
   readonly harness: ServeHarness
   unsubscribe: () => void
+  activePrompt?: Pick<PromptResponse, 'usage'>
 }
 
 /** Runs both ACP session teardown actions even when the synchronous unsubscribe fails. */
@@ -182,13 +183,11 @@ const attachAcpPermissionGate = (
 ): void => {
   const sessionAllowed = new Set<string>()
 
-  harness.registerToolCallGate(async ({ toolCallId, toolName, input }) => {
+  harness.registerToolCallGate(async (event) => {
+    const { toolCallId, toolName, input } = event
     if (toolName === 'webfetch' || toolName === 'skill') return undefined
     if (isReadOnlyAgentTool(toolName)) {
-      const path =
-        typeof input === 'object' && input !== null && 'path' in input && typeof input.path === 'string'
-          ? input.path
-          : undefined
+      const path = isToolCallEventType('read', event) ? event.input.path : undefined
       if (path && (await isExistingPathInWorkspace(workspaceRoot, path))) return undefined
     } else if (yolo || sessionAllowed.has(toolName)) {
       return undefined
@@ -330,7 +329,22 @@ export const createHarnessAgent = (
     })
     const candidate: Session = { harness, unsubscribe: () => {} }
     try {
-      candidate.unsubscribe = harness.subscribe((event) => translator.handle(event))
+      candidate.unsubscribe = harness.subscribe((event) => {
+        translator.handle(event)
+        const prompt = candidate.activePrompt
+        if (!prompt || event.type !== 'turn_end' || event.message.role !== 'assistant') return
+
+        // Pi ends a turn after each model call, including calls that request tools.
+        const { input, output, cacheRead, cacheWrite } = event.message.usage
+        const prior = prompt.usage
+        prompt.usage = {
+          inputTokens: (prior?.inputTokens ?? 0) + input,
+          outputTokens: (prior?.outputTokens ?? 0) + output,
+          cachedReadTokens: (prior?.cachedReadTokens ?? 0) + cacheRead,
+          cachedWriteTokens: (prior?.cachedWriteTokens ?? 0) + cacheWrite,
+          totalTokens: (prior?.totalTokens ?? 0) + input + output + cacheRead + cacheWrite,
+        }
+      })
       attachAcpPermissionGate(harness, conn, sessionId, config.yolo, workspaceRoot)
     } catch (error) {
       return rejectWiring(candidate, toError(error))
@@ -356,7 +370,7 @@ export const createHarnessAgent = (
   }
 
   /** Advertise the native levels this session can actually apply. */
-  const sessionConfig = ({ reasoning }: ServeHarness): { configOptions?: SessionConfigOption[] } => {
+  const sessionConfig = ({ reasoning }: ServeHarness): Pick<NewSessionResponse, 'configOptions'> => {
     const capabilities = reasoning.capabilities()
     const efforts = capabilities.efforts
     const current = reasoning.current()
@@ -442,12 +456,18 @@ export const createHarnessAgent = (
     if (pendingSessionChanges.has(params.sessionId)) {
       throw RequestError.invalidParams(undefined, `session '${params.sessionId}' is changing`)
     }
-    const { harness } = requireSession(params.sessionId)
-    const result = await harness.prompt(promptText(params.prompt))
-    // A failed turn resolves (it doesn't throw) with `stopReason: 'error'`, which
-    // has no ACP equivalent — surface it loudly as a JSON-RPC error instead.
-    if (result.stopReason === 'error') throw new Error(result.errorMessage ?? 'the model request failed')
-    return { stopReason: toAcpStopReason(result.stopReason) }
+    const session = requireSession(params.sessionId)
+    if (session.activePrompt) throw new Error('A harness prompt is active.')
+    session.activePrompt = {}
+    try {
+      const result = await session.harness.prompt(promptText(params.prompt))
+      // A failed turn resolves (it doesn't throw) with `stopReason: 'error'`, which
+      // has no ACP equivalent — surface it loudly as a JSON-RPC error instead.
+      if (result.stopReason === 'error') throw new Error(result.errorMessage ?? 'the model request failed')
+      return { stopReason: toAcpStopReason(result.stopReason), ...session.activePrompt }
+    } finally {
+      session.activePrompt = undefined
+    }
   }
 
   const cancel = async (params: CancelNotification): Promise<void> => {
