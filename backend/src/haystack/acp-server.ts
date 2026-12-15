@@ -15,6 +15,7 @@ import {
   type PromptResponse,
   type SessionNotification,
 } from '@agentclientprotocol/sdk'
+import { thunderboltAcpMetaKey } from '@shared/agent-core/skills'
 import { z } from 'zod'
 import { extractDocuments, extractReferences, parseHaystackSseStream } from './sse-parser'
 import type {
@@ -332,6 +333,7 @@ export class HaystackAcpServer {
       protocolVersion: PROTOCOL_VERSION,
       agentInfo: { name: 'Thunderbolt Haystack Adapter', version: '1.0.0' },
       agentCapabilities: {
+        _meta: { [thunderboltAcpMetaKey]: { queryOnly: true } },
         loadSession: true,
         promptCapabilities: {
           image: false,

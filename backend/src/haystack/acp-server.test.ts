@@ -21,6 +21,7 @@
  */
 
 import { AGENT_METHODS, PROTOCOL_VERSION } from '@agentclientprotocol/sdk'
+import { thunderboltAcpMetaKey } from '@shared/agent-core/skills'
 import { maxPostgresInteger } from '@/db/limits'
 import { completedDeltaFrame, completedUsage, malformedUsage } from '@/test-utils/haystack-frames'
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test'
@@ -163,7 +164,7 @@ describe('HaystackAcpServer', () => {
     expect(reply.id).toBeNull()
   })
 
-  it('replies to initialize advertising loadSession + plaintext-only prompt capabilities', async () => {
+  it('advertises loadSession, queryOnly and plain text prompts on initialize', async () => {
     const { server, sent } = buildServer({ upstream: () => Promise.resolve(sseResponse(['[DONE]'])) })
     await server.handleMessage(JSON.stringify({ jsonrpc: '2.0', id: 1, method: AGENT_METHODS.initialize }))
     const reply = findResponse(sent, 1)
@@ -171,6 +172,7 @@ describe('HaystackAcpServer', () => {
       protocolVersion: PROTOCOL_VERSION,
       agentInfo: { name: 'Thunderbolt Haystack Adapter', version: '1.0.0' },
       agentCapabilities: {
+        _meta: { [thunderboltAcpMetaKey]: { queryOnly: true } },
         loadSession: true,
         promptCapabilities: { image: false, audio: false, embeddedContext: false },
       },
