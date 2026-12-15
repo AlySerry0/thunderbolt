@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import type { Auth } from '@/auth/elysia-plugin'
-import { createWsSessionGuard } from '@/auth/ws-bearer-auth'
+import { createWsSessionGuard, resolveWsToken } from '@/auth/ws-bearer-auth'
 import { isPrivateAddress } from '@/utils/url-validation'
 import { isBoundedWsJson } from '@/utils/ws-message'
 import { wsCarrierSubprotocol } from '@shared/ws-bearer'
@@ -241,17 +241,15 @@ const openUpstream = (
 /** Build the relay routes plugin. The websocket factory is injected so tests
  *  can stub the upstream connection.
  *
- *  Auth: browsers can't attach `Authorization` headers or cross-site cookies
- *  to `new WebSocket()`. We carry the same signed bearer token the REST channel
- *  uses as a `Sec-WebSocket-Protocol: thunderbolt.bearer.<token>` entry and
- *  validate it inside `open(ws)` (not `beforeHandle` — Elysia/Bun invokes
+ *  We validate the bearer or allowed-origin session cookie inside `open(ws)`
+ *  (not `beforeHandle` — Elysia/Bun invokes
  *  `beforeHandle` more than once per upgrade in some paths) via the identical
  *  Better Auth path (HMAC signature + DB session lookup). Anonymous users are
  *  rejected. The carrier `thunderbolt.v1` is echoed in `upgrade(...)`
  *  (idempotent header set); the bearer entry is never echoed so it doesn't land
  *  on `WebSocket.protocol` or in proxy logs. */
 export const createUniversalProxyWsRoutes = (options: {
-  /** Better Auth instance used to validate the bearer subprotocol. */
+  /** Better Auth instance used to validate the session. */
   auth: Auth
   /** Override the WebSocket constructor used to open the upstream connection.
    *  Defaults to `globalThis.WebSocket`. Tests inject an in-process stub. */
@@ -339,14 +337,8 @@ export const createUniversalProxyWsRoutes = (options: {
         ws.close(code, reason)
       }
 
-      // Validate the bearer on open, then recheck the live session. The bearer rides
-      // a `thunderbolt.bearer.<token>` subprotocol entry (browsers can't set
-      // `Authorization` on `new WebSocket()`); it is verified via the same
-      // Better Auth path REST uses (HMAC + DB lookup). Anonymous users are
-      // rejected — they must never open a proxy WebSocket.
-      const data = ws.data as unknown as { request?: Request }
-      const subprotocolHeader = data.request?.headers.get('sec-websocket-protocol') ?? null
-      state.guard = createWsSessionGuard(auth, subprotocolHeader, refuse)
+      const token = await resolveWsToken(auth, ws.data.request)
+      state.guard = createWsSessionGuard(auth, token, refuse)
       const authorization = await state.guard.authorize()
       if (!authorization.ok) {
         if (!state.closing) {

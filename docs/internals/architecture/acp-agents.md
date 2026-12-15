@@ -409,8 +409,9 @@ The three id-like fields are not interchangeable:
 half of ACP over the socket's text frames, driving the Deepset pipeline over SSE
 ([sse-parser.ts](../../../backend/src/haystack/sse-parser.ts)).
 
-- Auth uses the same bearer subprotocol the client attaches. The first validation runs in `open()`
-  rather than `beforeHandle`: Bun's adapter can invoke `beforeHandle` more than once per upgrade.
+- The bearer subprotocol takes precedence. In web SSO mode, the socket falls back to the session
+  cookie only when `Origin` exactly matches an origin in `CORS_ORIGINS`. Validation starts in
+  `open()` because Bun's adapter can invoke `beforeHandle` more than once per upgrade.
   Sockets using the same bearer in one backend process share a successful session check for at most
   one second on inbound frames. A forced database poll every five seconds ignores that short cache,
   including while idle or streaming. Revocation closes all sockets for that bearer and aborts active
@@ -549,9 +550,10 @@ names itself after its address reveals it there. `rev` is a truncated HMAC of th
 URL, keyed with `BETTER_AUTH_SECRET`. It changes only when the admin moves the agent, which makes
 the app drop that agent's sessions. The route ignores it.
 
-- **Auth** is the Haystack route's: the bearer rides a `thunderbolt.bearer.*` subprotocol, only
-  `thunderbolt.v1` is echoed, and the session is checked again on each frame from the app and every
-  five seconds. A bearer offered without the carrier is refused with a 400 before the upgrade, so
+- **Auth** follows the Haystack route. The bearer takes precedence. In web SSO mode, the session
+  cookie works only from an origin in `CORS_ORIGINS`. The server echoes only `thunderbolt.v1`.
+  It checks the session again on each frame from the app and every five seconds.
+  A bearer offered without the carrier is refused with a 400 before the upgrade, so
   Bun can't pick it as the response protocol. A revoked session closes both sockets. The route has
   no rate limit, like Haystack, and is exempt from the app version gate.
 - **Access** is checked once, at open: a live admin agent of the current org, enabled, and granted to

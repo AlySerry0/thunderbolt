@@ -4,7 +4,7 @@
 
 import { buildWebSocketUrl } from '@/agents'
 import type { Auth } from '@/auth/elysia-plugin'
-import { createWsSessionGuard, wsCloseAuthUnavailable } from '@/auth/ws-bearer-auth'
+import { createWsSessionGuard, resolveWsToken, wsCloseAuthUnavailable } from '@/auth/ws-bearer-auth'
 import { getSettings } from '@/config/settings'
 import type { QueryableDatabase } from '@/db/client'
 import { orgAgent } from '@/db/schema'
@@ -285,9 +285,8 @@ export const createOrgAgentWsRoutes = ({
       }
       socketData(ws).__orgAgent = state
 
-      state.guard = createWsSessionGuard(auth, request.headers.get('sec-websocket-protocol'), (code, reason) =>
-        refuse(ws, state, code, reason),
-      )
+      const token = await resolveWsToken(auth, request)
+      state.guard = createWsSessionGuard(auth, token, (code, reason) => refuse(ws, state, code, reason))
       const authorization = await state.guard.authorize()
       if (!authorization.ok) {
         if (!state.closing) {

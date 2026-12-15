@@ -3,7 +3,12 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import type { Auth } from '@/auth/elysia-plugin'
-import { createWsSessionGuard, wsCloseAuthUnavailable, wsCloseUnauthorized } from '@/auth/ws-bearer-auth'
+import {
+  createWsSessionGuard,
+  resolveWsToken,
+  wsCloseAuthUnavailable,
+  wsCloseUnauthorized,
+} from '@/auth/ws-bearer-auth'
 import { createStandaloneLogger } from '@/config/logger'
 import { isAgentAllowed, type Settings } from '@/config/settings'
 import type { QueryableDatabase } from '@/db/client'
@@ -72,8 +77,7 @@ export type CreateHaystackRoutesOptions = {
  *    agents imported at startup, which members get through `GET /v1/org/resources`, not agent discovery.
  *  - Exposes `GET /v1/haystack/files/:fileId`, on the stored Haystack connection.
  *
- * Auth: the signed bearer token carried as a `Sec-WebSocket-Protocol` entry of
- * the form `thunderbolt.bearer.<token>`. It is first validated in `open()` (NOT
+ * The bearer or allowed-origin session cookie is first validated in `open()` (NOT
  * `beforeHandle`, which Elysia/Bun invokes more than once per upgrade) via the
  * same Better Auth path REST uses — HMAC signature check + DB session lookup.
  * Anonymous users are rejected. Live sessions share a one-second validation window
@@ -214,19 +218,14 @@ export const createHaystackRoutes = ({ settings, auth, database, deps, ...option
         }
       },
       async open(ws) {
-        const data = ws.data as unknown as { request?: Request }
+        const { request } = ws.data
         // Attached before the bearer check awaits: Bun can deliver frames together with the
         // upgrade, and `message()` must queue them rather than find no state and drop them.
         const state: HaystackSocketState = { server: null, pending: [], pendingBytes: 0, closing: false, guard: null }
         haystackSocketData(ws).__haystack = state
 
-        // Validate the bearer on open, then recheck the live session. Doing this in
-        // `beforeHandle` instead is unsafe because Bun's adapter can call it
-        // more than once per upgrade. The bearer rides a subprotocol entry
-        // (browsers can't set `Authorization` on `new WebSocket()`); it is
-        // verified via the same Better Auth path REST uses (HMAC + DB lookup).
-        const subprotocolHeader = data.request?.headers.get('sec-websocket-protocol') ?? null
-        state.guard = createWsSessionGuard(auth, subprotocolHeader, (code, reason) => {
+        const token = await resolveWsToken(auth, request)
+        state.guard = createWsSessionGuard(auth, token, (code, reason) => {
           refuse(ws, state, code, reason)
           state.server?.dispose()
         })
@@ -243,7 +242,7 @@ export const createHaystackRoutes = ({ settings, auth, database, deps, ...option
           return
         }
 
-        const url = new URL(data.request?.url ?? 'http://localhost/haystack/ws')
+        const url = new URL(request.url)
         const pipelineSlug = url.searchParams.get('pipeline')
         if (!pipelineSlug) {
           refuse(ws, state, wsCloseUnauthorized, 'missing pipeline parameter')

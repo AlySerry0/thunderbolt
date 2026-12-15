@@ -8,17 +8,13 @@
  * port and connects with Bun's WebSocket.
  *
  * Auth contract:
- *  - No bearer in `Sec-WebSocket-Protocol` → close 4001.
+ *  - No bearer or allowed-origin session cookie → close 4001.
  *  - Invalid / garbage bearer → close 4001.
  *  - Anonymous user's bearer → close 4001.
  *  - Session lookup throws → close 1013, with no frame sent.
- *  - Valid bearer → ws opens, initialize succeeds, only `thunderbolt.v1` echoed.
+ *  - Valid bearer or allowed-origin cookie → initialize succeeds, only `thunderbolt.v1` echoed.
  *
- * The session-cookie fallback that used to live in `beforeHandle` was removed:
- * the production WS client always opens with `credentials: 'omit'`, so the
- * cookie path was dead code. Auth runs in `open()` (not `beforeHandle`) because
- * Bun's adapter can call `beforeHandle` more than once per upgrade. The bearer
- * is validated via the same Better Auth path REST uses (HMAC + DB lookup).
+ * Auth runs in `open()` because Bun's adapter can call `beforeHandle` more than once per upgrade.
  */
 
 import { wsCloseAuthUnavailable } from '@/auth/ws-bearer-auth'
@@ -28,7 +24,7 @@ import { wsCloseCodes } from '@/proxy/ws'
 import { createTestApp, pingRoundTrip } from '@/test-utils/e2e'
 import { getSharedIsolatedTestDb, type IsolatedTestDb } from '@/test-utils/db'
 import { createAuth } from '@/auth/auth'
-import type { Settings } from '@/config/settings'
+import { getCorsOriginsList, getSettings, type Settings } from '@/config/settings'
 import { inferenceUsage } from '@/db/inference-usage-schema'
 import { orgAgent, orgProviderConnection } from '@/db/schema'
 import { completedDeltaFrame } from '@/test-utils/haystack-frames'
@@ -318,6 +314,30 @@ describe('WS /v1/haystack/ws — auth gating', () => {
     )
     const term = await observeWsTermination(client)
     expect([4001, 1006]).toContain(term.code)
+  })
+
+  it('answers initialize with only the carrier and a session cookie from an allowed origin', async () => {
+    const handle = await createTestApp({ database: iso.db })
+    const port = await startApp(handle.app)
+    cleanups.push(async () => {
+      await stopApp(handle.app)
+      await handle.cleanup()
+    })
+    const { authCookies } = await createAuth(iso.db).$context
+    const options: Bun.WebSocketOptions = {
+      protocols: ['thunderbolt.v1'],
+      headers: {
+        origin: getCorsOriginsList(getSettings())[0],
+        cookie: `${authCookies.sessionToken.name}=${encodeURIComponent(handle.bearerToken)}`,
+      },
+    }
+    const url = `ws://127.0.0.1:${port}/v1/haystack/ws?pipeline=rag`
+    const client: WebSocket = Reflect.construct(WebSocket, [url, options])
+    const reply = nextMessage(client)
+    client.addEventListener('open', () => client.send(initializeFrame(1)))
+    expect(JSON.parse(await reply).result.protocolVersion).toBeGreaterThan(0)
+    expect(client.protocol).toBe('thunderbolt.v1')
+    client.close()
   })
 
   it('opens the socket and answers initialize when a valid bearer is offered', async () => {
