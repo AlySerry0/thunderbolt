@@ -81,7 +81,8 @@ docker run --rm postgres:18 psql "$EXTERNAL_URL" -c 'CREATE SCHEMA IF NOT EXISTS
 2. Open `https://<idp host>/realms/tbdemo-ops/.well-known/openid-configuration` and `https://<idp host>/realms/acme/.well-known/openid-configuration`. Check that both issuers start with `https://<idp host>/realms/`.
 3. Sign in to the Keycloak console with `KC_BOOTSTRAP_ADMIN_USERNAME` and `KC_BOOTSTRAP_ADMIN_PASSWORD`. Check that `acme` has five users in Engineering, Legal and Sales.
 4. Sign in as `maya.chen` at `https://<idp host>/realms/acme/account` and as `ops` at `https://<idp host>/realms/tbdemo-ops/account`. Neither should prompt for profile updates or a password change.
-5. In `master`, create a permanent admin and switch to that account because the bootstrap admin is temporary. Raise **SSO Session Idle** to a few hours for the presentation.
+5. In `master`, create a permanent admin and switch to that account because the bootstrap admin is temporary.
+6. Raise **SSO Session Idle** to a few hours in both `master` and `acme` (Realm settings → Sessions). Otherwise the console and the members' Keycloak sessions expire mid-presentation.
 
 ## Start the backend
 
@@ -111,11 +112,11 @@ Resume both **before opening the app**. Wait for `https://<idp host>/realms/mast
 
 Use four windows for the [presentation](DEMO-SCRIPT.md). Window A is the operator's admin window, B is the Keycloak console, C is Maya's window and D is Tom's.
 
-1. In a fresh profile (Window A), open `https://<app host>`. Choose **SSO** with `ops@tbdemo.example` if prompted. Sign in as `ops`. Check that **Admin** appears.
+1. In a fresh profile (Window A), open `https://<app host>`. While SSO is the only connection, the app goes straight to the `tbdemo-ops` login page without asking for an email. Sign in as `ops`. Check that **Admin** appears.
 2. In DevTools → Network, inspect `GET /v1/org/resources`. The pipeline URL must start with `wss://<api host>/v1/`. Stop if it uses `ws://`: Render is not passing `https` as the first `X-Forwarded-Proto` value, and member chats with the pipeline will fail. Fix the forwarding and check again before continuing.
-3. In **Admin → Connections**, check for Haystack and **ACME Policy Search**. Set its prices to $20 input and $60 output per million tokens.
+3. In **Admin → Thunderbolt agent → Connections**, check for Haystack and **ACME Policy Search**. Set its prices to $20 input and $60 output per million tokens.
 4. In **Admin → Security → Sign In**, add an OIDC connection with the **Keycloak** preset. Use name `ACME`, provider ID `acme`, match claim `sub`, issuer `https://<idp host>/realms/acme`, client ID `thunderbolt-acme` and `TBDEMO_ACME_CLIENT_SECRET` from `haystack-full-idp`. **Keep SCIM off. Stay signed in as the operator.**
-5. Ask ACME Policy Search one question. Check **Usage**. Save the baseline once and protect it like a password.
+5. Ask ACME Policy Search one question. In **Admin → Security → Usage**, check that the question shows up. Usage lists one row per turn, not one per member. Save the baseline once and protect it like a password.
 
 ```sh
 umask 077
