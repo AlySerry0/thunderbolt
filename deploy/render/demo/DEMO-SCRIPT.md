@@ -124,5 +124,5 @@ Click **Member**. In **Search by name or email**, enter `maya.chen@acme.example`
 
 **The next day, within a week at the latest**
 
-- [ ] Remove the two custom domains and their DNS CNAMEs. Delete every `tbdemo-*` resource and both environment groups in the Render Hobby workspace, or delete the dedicated workspace. Remove the payment method if the workspace is gone.
+- [ ] Remove the four custom domains and their DNS CNAMEs. Delete the `Haystack - Full Integration` Blueprint, every `haystack-full-*` resource and both environment groups.
 - [ ] Delete the Anthropic demo workspace and the local baseline dump.
