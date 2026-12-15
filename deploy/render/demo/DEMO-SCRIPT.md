@@ -4,11 +4,11 @@
 
 ## Warm up before the demo
 
-That morning, switch `tbdemo-admin`, `tbdemo-fakes` and `tbdemo-agent` to `0.5c-512mb`. Wait for all three deployments to go green. A failed deployment leaves the previous size in place.
+That morning, switch `haystack-full-admin`, `haystack-full-fakes` and `haystack-full-agent` to `0.5c-512mb`. Wait for all three deployments to go green. A failed deployment leaves the previous size in place.
 
 **30 minutes before the demo**
 
-- [ ] Check those three sizes. Resume `tbdemo-idp` and `tbdemo-api` if suspended. Open `https://<idp host>/realms/acme` and wait for the realm details.
+- [ ] Check those three sizes. Resume `haystack-full-idp` and `haystack-full-api` if suspended. Open `https://<idp host>/realms/acme` and wait for the realm details.
 - [ ] Wait for HTTP 200 from `https://<fakes host>/health`, `https://<admin host>/v1/health`, `https://<agent host>/health` and `https://<api host>/v1/health`. If one fails, check its deployment and retry. Start the [keep-warm loop](README.md#demo-day) in case a service is still on `free` during the event.
 - [ ] **A · Operator.**
   - Open `https://<app host>`. If prompted, enter `ops@tbdemo.example` in the email field, click **Continue**, then **SSO**.
@@ -119,7 +119,7 @@ Click **Member**. In **Search by name or email**, enter `maya.chen@acme.example`
 
 **Right after the demo**
 
-- [ ] Stop the keep-warm loop. Suspend `tbdemo-idp`, `tbdemo-api` and `tbdemo-agent`. Return `tbdemo-admin` and `tbdemo-fakes` to `free` and verify the deployments.
+- [ ] Stop the keep-warm loop. Suspend `haystack-full-idp`, `haystack-full-api` and `haystack-full-agent`. Return `haystack-full-admin` and `haystack-full-fakes` to `free` and verify the deployments.
 - [ ] Delete the Anthropic demo key. Rotate `AGENT_PATH_SECRET` before any restart. Treat the projected endpoint as exposed. Clear the clipboard and close the private terminal.
 
 **The next day, within a week at the latest**

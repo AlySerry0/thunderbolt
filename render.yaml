@@ -1,13 +1,13 @@
 # Render demo for the prototype branch. See deploy/render/demo/README.md for deploy order.
 envVarGroups:
-  - name: tbdemo-oidc-client
+  - name: haystack-full-oidc-client
     envVars:
       - key: OIDC_CLIENT_ID
         value: thunderbolt-operator
       - key: OIDC_CLIENT_SECRET
         generateValue: true
 
-  - name: tbdemo-backend
+  - name: haystack-full-backend
     envVars:
       - key: BETTER_AUTH_SECRET
         generateValue: true
@@ -21,7 +21,7 @@ envVarGroups:
         value: cloudflare
 
 databases:
-  - name: tbdemo-db
+  - name: haystack-full-db
     databaseName: thunderbolt
     plan: free
     region: ohio
@@ -29,7 +29,7 @@ databases:
 
 services:
   - type: web
-    name: tbdemo-api
+    name: haystack-full-api
     runtime: node
     repo: https://github.com/thunderbird/thunderbolt
     branch: ital0/feat-haystack-acp-usage
@@ -41,13 +41,13 @@ services:
     startCommand: bun run start
     healthCheckPath: /v1/health
     envVars:
-      - fromGroup: tbdemo-backend
-      - fromGroup: tbdemo-oidc-client
+      - fromGroup: haystack-full-backend
+      - fromGroup: haystack-full-oidc-client
       - key: BUN_VERSION
         value: '1.4.4'
       - key: DATABASE_URL
         fromDatabase:
-          name: tbdemo-db
+          name: haystack-full-db
           property: connectionString
       - key: APP_URL
         sync: false
@@ -74,7 +74,7 @@ services:
           [{"id":"acme-policies","name":"ACME Policy Search","pipelineName":"policy-rag","pipelineId":"98ec466e-185d-49a6-868d-fe62336cb771"}]
 
   - type: web
-    name: tbdemo-admin
+    name: haystack-full-admin
     runtime: node
     repo: https://github.com/thunderbird/thunderbolt
     branch: ital0/feat-haystack-acp-usage
@@ -86,13 +86,13 @@ services:
     startCommand: bun run src/admin-server.ts
     healthCheckPath: /v1/health
     envVars:
-      - fromGroup: tbdemo-backend
-      - fromGroup: tbdemo-oidc-client
+      - fromGroup: haystack-full-backend
+      - fromGroup: haystack-full-oidc-client
       - key: BUN_VERSION
         value: '1.4.4'
       - key: DATABASE_URL
         fromDatabase:
-          name: tbdemo-db
+          name: haystack-full-db
           property: connectionString
       - key: APP_URL
         sync: false
@@ -108,7 +108,7 @@ services:
         value: '10000'
 
   - type: web
-    name: tbdemo-fakes
+    name: haystack-full-fakes
     runtime: node
     repo: https://github.com/thunderbird/thunderbolt
     branch: ital0/feat-haystack-acp-usage
@@ -124,7 +124,7 @@ services:
         value: '1.4.4'
 
   - type: web
-    name: tbdemo-agent
+    name: haystack-full-agent
     runtime: node
     repo: https://github.com/thunderbird/thunderbolt
     branch: ital0/feat-haystack-acp-usage
@@ -147,7 +147,7 @@ services:
         sync: false
 
   - type: web
-    name: tbdemo-idp
+    name: haystack-full-idp
     runtime: docker
     repo: https://github.com/thunderbird/thunderbolt
     branch: ital0/feat-haystack-acp-usage
@@ -158,24 +158,24 @@ services:
     dockerContext: .
     healthCheckPath: /realms/master
     envVars:
-      - fromGroup: tbdemo-oidc-client
+      - fromGroup: haystack-full-oidc-client
       - key: KC_DB
         value: postgres
       - key: KC_DB_URL_HOST
         fromDatabase:
-          name: tbdemo-db
+          name: haystack-full-db
           property: host
       - key: KC_DB_URL_DATABASE
         fromDatabase:
-          name: tbdemo-db
+          name: haystack-full-db
           property: database
       - key: KC_DB_USERNAME
         fromDatabase:
-          name: tbdemo-db
+          name: haystack-full-db
           property: user
       - key: KC_DB_PASSWORD
         fromDatabase:
-          name: tbdemo-db
+          name: haystack-full-db
           property: password
       - key: KC_DB_SCHEMA
         value: keycloak
@@ -203,7 +203,7 @@ services:
         sync: false
 
   - type: web
-    name: tbdemo-web
+    name: haystack-full-web
     runtime: static
     repo: https://github.com/thunderbird/thunderbolt
     branch: ital0/feat-haystack-acp-usage
